@@ -88,6 +88,7 @@ class MMDetector(nn.Module):
         cfg.data_preprocessor.bgr_to_rgb = False  # already RGB
         cfg.backbone.init_cfg = None
         self.gdino = name == "gdino"
+        self.four = four
         if self.gdino:
             from huggingface_hub import snapshot_download
             cfg.language_model.name = snapshot_download(
@@ -101,9 +102,13 @@ class MMDetector(nn.Module):
             head.num_classes = len(CLASSES)
             if four:
                 cfg.backbone.in_channels = 4
+                # MMEngine's image preprocessor accepts only one or three
+                # normalization channels. Normalize RGGB before it pads.
                 for field in ("mean", "std"):
                     rgb = cfg.data_preprocessor[field]
-                    cfg.data_preprocessor[field] = [rgb[0], rgb[1], rgb[1], rgb[2]]
+                    values = torch.tensor([rgb[0], rgb[1], rgb[1], rgb[2]])
+                    self.register_buffer(field, values.reshape(4, 1, 1), persistent=False)
+                    cfg.data_preprocessor[field] = None
         self.net = MODELS.build(cfg)
         if self.gdino:
             if initialize:
@@ -112,6 +117,12 @@ class MMDetector(nn.Module):
         elif initialize:
             self.net.init_weights()
             initialize_resnet(self.net.backbone, four)
+
+    def to(self, *args, **kwargs):
+        # Parent Module.to moves tensors but skips MMEngine's device bookkeeping.
+        super().to(*args, **kwargs)
+        self.net.data_preprocessor.to(*args, **kwargs)
+        return self
 
     def train(self, mode=True):
         super().train(mode)
@@ -137,8 +148,11 @@ class MMDetector(nn.Module):
                 sample.gt_instances = InstanceData(bboxes=targets[i]["boxes"],
                                                    labels=targets[i]["labels"] - 1)
             samples.append(sample)
+        inputs = [x * 255 for x in images]
+        if self.four:
+            inputs = [(x - self.mean) / self.std for x in inputs]
         batch = self.net.data_preprocessor(
-            {"inputs": [x * 255 for x in images], "data_samples": samples}, training=self.training)
+            {"inputs": inputs, "data_samples": samples}, training=self.training)
         if targets is not None:
             losses = self.net(**batch, mode="loss")
             return {key: sum(v.mean() for v in val) if isinstance(val, list) else val.mean()
