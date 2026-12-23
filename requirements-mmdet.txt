@@ -1,0 +1,11 @@
+-r requirements.txt
+opencv-python==4.10.0.84
+mmengine==0.10.6
+https://download.openmmlab.com/mmcv/dist/cu121/torch2.1.0/mmcv-2.1.0-cp311-cp311-manylinux1_x86_64.whl
+mmdet==3.3.0
+transformers==4.38.2
+huggingface-hub==0.25.2
+scikit-learn==1.5.2
+scipy==1.13.1
+yapf==0.40.1
+setuptools==74.1.3

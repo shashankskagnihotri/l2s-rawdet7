@@ -1,0 +1,18 @@
+Information,mAP,AP50,AP75,AP95,Quantization,Method
+Raw Quant RGB,0.18794462755322455,0.215,0.204,0.088,RGB,sRGB
+Raw Quant 4bit,0.046855251956731084,0.06,0.053,0.008,4-bit RAW,Linear
+Raw Quant 4bit Log,0.11442732028663158,0.138,0.127,0.034,4-bit RAW,Log
+Raw Quant 4bit one Gamma,0.10413162708282471,0.125,0.115,0.035,4-bit RAW,$\gamma$
+Raw Quant 4bit one Gamma Log,0.13458193130791188,0.161,0.149,0.048,4-bit RAW,Log + $\gamma$
+Raw Quant 6bit,0.06562395310029387,0.081,0.074,0.014,6-bit RAW,Linear
+Raw Quant 6bit Log,0.14886429011821747,0.182,0.164,0.042,6-bit RAW,Log
+Raw Quant 6bit one Gamma,0.1768384248018265,0.206,0.193,0.072,6-bit RAW,$\gamma$
+Raw Quant 6bit one Gamma Log,0.1984775669872761,0.23,0.217,0.085,6-bit RAW,Log + $\gamma$
+Raw Quant 8bit,0.07390370480716228,0.091,0.083,0.017,8-bit RAW,Linear
+Raw Quant 8bit Log,0.1510645367205143,0.186,0.167,0.041,8-bit RAW,Log
+Raw Quant 8bit one Gamma,0.1765131287276745,0.207,0.193,0.07,8-bit RAW,$\gamma$
+Raw Quant 8bit one Gamma Log,0.2021976500749588,0.233,0.22,0.09,8-bit RAW,Log + $\gamma$
+Raw Quant 12bit,0.07464642617851495,0.092,0.084,0.017,12-bit RAW,Linear
+Raw Quant 12bit Log,0.1518807116895914,0.187,0.168,0.041,12-bit RAW,Log
+Raw Quant 12bit one Gamma,0.1669919215142727,0.196,0.183,0.066,12-bit RAW,$\gamma$
+Raw Quant 12bit one Gamma Log,0.20139210745692254,0.232,0.219,0.089,12-bit RAW,Log + $\gamma$
