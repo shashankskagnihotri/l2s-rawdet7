@@ -29,7 +29,7 @@ One ZIP (stored or deflated, at most 3 GiB compressed and uncompressed) contains
 | 8.onnx | Detector for 256 codes per channel |
 | metadata.json | UTF-8 object with four nonempty, single-line string fields, 16 KiB maximum |
 
-The metadata keys are `method`, `training_data`, `pretrained` and `compute`. Declare all datasets and pretrained checkpoints, including versions. Class IDs in order from 1 through 7 are car, truck, tram, person, bicycle, motorcycle and bus.
+The metadata keys are `method`, `training_data`, `pretrained` and `compute`. Declare all datasets and pretrained checkpoints, including versions. The leaderboard publishes your team name, method, training data and pretrained weights. Use public descriptions and keep credentials, internal paths and contact information out of these fields. Class IDs in order from 1 through 7 are car, truck, tram, person, bicycle, motorcycle and bus.
 
 The server supplies only one depth to a fresh offline worker. It divides the integer codes by 15, 63 or 255 respectively. The model must perform its own resizing and return boxes in original input coordinates. Each depth is scored on the same scenes. Do not match against stored images, use test data for fitting, embed answers or substitute outputs from another depth. Final verification includes training data and source review.
 
