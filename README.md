@@ -5,7 +5,7 @@ Train on the public RAW mosaics, evaluate locally on all public validation image
 - [Dataset](https://huggingface.co/datasets/shashankskagnihotri/RawDet-7) · [Paper](https://openreview.net/pdf?id=UHTJrsYieo) · [Authors' code](https://github.com/Mishalfatima/RawDet-7/tree/1e025fdfcb4e8d537ea64abdf91a3dcd652c5e8d)
 - [Benchmark notes](BENCHMARKS.md) · [Submission guide](SUBMISSION.md)
 
-[Workshop and challenge](https://shashankskagnihotri.github.io/l2s-cvpr-2027/). **Provisional protocol.** The released exponent 0.9436815977096558 maps the image-weighted median of public training log intensities to 0.5. We have no released jointly trained exponent from the paper. Entries are closed for now.
+[Workshop and challenge](https://l2s-workshop.github.io/cvpr2027/). **Provisional protocol.** The released exponent 0.9436815977096558 maps the image-weighted median of public training log intensities to 0.5. We have no released jointly trained exponent from the paper. Entries are closed for now.
 
 ## Look up previous results
 

@@ -1,10 +1,10 @@
 # Submitting a detector
 
-Registration and the official HTTPS endpoint are pending. Use only the URL announced on the [workshop site](https://shashankskagnihotri.github.io/l2s-cvpr-2027/). The following is the proposed submission interface.
+Registration and the official HTTPS endpoint are pending. Use only the URL announced on the [workshop site](https://l2s-workshop.github.io/cvpr2027/). The following is the proposed submission interface.
 
 ## Team account
 
-[Preview the registration page](https://shashankskagnihotri.github.io/l2s-cvpr-2027/team-registration.html). One registration covers 4, 6 and 8 bits together. Once accounts open, list each member’s name, email and affiliation. You must be on the roster. Select a primary email belonging to a listed team member.
+[Preview the registration page](https://l2s-workshop.github.io/cvpr2027/team-registration.html). One registration covers 4, 6 and 8 bits together. Once accounts open, list each member’s name, email and affiliation. You must be on the roster. Select a primary email belonging to a listed team member.
 
 The team receives a permanent L2S ID and a temporary password at the primary address. Sign in, choose a new password of 12 to 128 characters and sign in again. Manage your roster and team name through the dashboard. The ID and primary address stay fixed. Only the team ID and name appear on the board with the method details and scores. Individual names, emails and affiliations remain private.
 
