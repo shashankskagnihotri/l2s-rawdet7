@@ -2,7 +2,15 @@
 
 Registration and the official HTTPS endpoint are pending. Use only the URL announced on the [workshop site](https://shashankskagnihotri.github.io/l2s-cvpr-2027/). The following is the proposed submission interface.
 
-Each team gets one private token. Keep it out of notebooks, logs, repository files and ZIPs. The same team quota applies to all members, including renamed accounts. Install the Python package `requests` for the client.
+## Team account
+
+[Preview the registration page](https://shashankskagnihotri.github.io/l2s-cvpr-2027/team-registration.html). One registration covers 4, 6 and 8 bits together. Once accounts open, list each member’s name, email and affiliation. You must be on the roster. Select a primary email belonging to a listed team member.
+
+The team receives a permanent L2S ID and a temporary password at the primary address. Sign in, choose a new password of 12 to 128 characters and sign in again. Manage your roster and team name through the dashboard. The ID and primary address stay fixed. Only the team ID and name appear on the board with the method details and scores. Individual names, emails and affiliations remain private.
+
+## Command-line upload
+
+When submissions open, request a one-hour token in the dashboard. A fresh token replaces your team’s previous one. Use the token only with the announced WiFO endpoint. Never give the submission client your account password. Keep the token out of notebooks, logs, repository files and ZIPs. The same quota applies across renamed accounts. Install the Python package `requests` for the client.
 
 ```bash
 read -r -p 'Official HTTPS API base URL: ' L2S_API
@@ -10,7 +18,7 @@ export L2S_API
 python submit.py status
 read -rs -p 'Team token: ' L2S_TOKEN
 export L2S_TOKEN
-python submit.py upload entry.zip
+python submit.py upload runs/entry.zip
 python submit.py entries
 python submit.py leaderboard
 unset L2S_TOKEN
@@ -29,7 +37,7 @@ One ZIP (stored or deflated, at most 3 GiB compressed and uncompressed) contains
 | 8.onnx | Detector for 256 codes per channel |
 | metadata.json | UTF-8 object with four nonempty, single-line string fields, 16 KiB maximum |
 
-The metadata keys are `method`, `training_data`, `pretrained` and `compute`. Declare all datasets and pretrained checkpoints, including versions. The leaderboard publishes your team name, method, training data and pretrained weights. Use public descriptions and keep credentials, internal paths and contact information out of these fields. Class IDs in order from 1 through 7 are car, truck, tram, person, bicycle, motorcycle and bus.
+The metadata keys are `method`, `training_data`, `pretrained` and `compute`. Declare all datasets and pretrained checkpoints, including versions. The leaderboard publishes your team ID, name, method, training data and pretrained weights. Use public descriptions and keep credentials, internal paths and contact information out of these fields. Class IDs in order from 1 through 7 are car, truck, tram, person, bicycle, motorcycle and bus.
 
 The server supplies only one depth to a fresh offline worker. It divides the integer codes by 15, 63 or 255 respectively. The model must perform its own resizing and return boxes in original input coordinates. Each depth is scored on the same scenes. Do not match against stored images, use test data for fitting, embed answers or substitute outputs from another depth. Final verification includes training data and source review.
 

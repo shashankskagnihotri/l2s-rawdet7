@@ -42,6 +42,12 @@ Use a new empty extraction destination. The loader needs `annotations_coco/{trai
 
 The audit checks annotation identities, categories, confidence, geometry, split separation by sensor and stem, and nonempty RAW/sRGB files. It does not decode or hash every photo. The loader checks mosaic shape and range during use. The original annotation coordinates, including partly off-frame boxes, stay intact for COCO evaluation. Training clips to the visible image after scaling.
 
+## Private evaluation
+
+Use the public validation split for local evaluation. Submit three detectors, one per depth. The organizers evaluate them on the same held-out scenes with a separate offline runtime for each depth. Each detector receives only the RGB values at its assigned depth, normalized by 15, 63 or 255. The server applies the challenge transform before inference. Do not apply it a second time.
+
+Test inputs and annotations are private. Do not train or tune on evaluation scenes, search for matching scenes, use stored predictions or pass information between detectors. See the [submission guide](SUBMISSION.md) for the file format and scoring rule.
+
 ## Train and validate
 
 The exportable starter is Torchvision Faster R-CNN with a ResNet-50 FPN and ImageNet-1K V1 backbone. Install in a new Linux environment. An NVIDIA GPU with a CUDA 12.1 compatible driver is recommended for training.
