@@ -25,7 +25,7 @@ Install 7-Zip (`7z` or `7zz`) and [the Hugging Face CLI](https://huggingface.co/
 
 ```bash
 hf download shashankskagnihotri/RawDet-7 --repo-type dataset \
-  --revision 765b16fd2e8aa90b65f2ea04d52716fb2c17758a --local-dir RawDet-7-hub
+  --revision 262af1334dce8070d8faf75bd4ba4914755c88c7 --local-dir RawDet-7-hub
 python RawDet-7-hub/scripts/extract_rawdet7.py \
   --repo-root RawDet-7-hub --output-dir ./datasets
 
