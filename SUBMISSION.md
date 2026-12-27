@@ -1,11 +1,11 @@
 # Submit RAWDet-7 predictions
 
-**Team registration and prediction submissions are open.** Check the [CVPR 2027 workshop challenge page](https://l2s-workshop.github.io/cvpr2027/#challenge) for deadlines. Each team submits one `predictions.zip` covering all three bit depths. The organizers score the detections against withheld annotations.
+**Team registration and prediction submissions are open.** Each submission consists of one `predictions.zip` covering all three bit depths. The organizers score the detections against withheld annotations. See the [workshop deadlines](https://l2s-workshop.github.io/cvpr2027/#dates). Paper submissions will open soon on OpenReview.
 
 ## 1. Register your team
 
 1. On [Create account](https://l2s-workshop.github.io/cvpr2027/team-registration.html), enter your team name, primary contact email and each member's full name, email and affiliation. Include the primary contact. Choose a password of 12 to 128 characters.
-2. Follow the verification email. Return to the workshop tab, select **I've verified my email** and confirm the roster.
+2. Keep the workshop tab open. Follow the link in your verification email and select **Complete verification**. Return to the workshop tab, select **I have verified my email**, check the roster and select **Register team**.
 3. Save the permanent ID displayed on your dashboard. IDs use `L2S-` followed by a number, assigned in order of completed registrations. [Sign in](https://l2s-workshop.github.io/cvpr2027/team-registration.html?mode=login) with the primary address and password to manage the team.
 
 ## 2. Request the unlabeled images
@@ -70,15 +70,15 @@ The optional [ONNX tools](README.md#optional-local-onnx-evaluation) are for loca
 
 1. Upload `predictions.zip` to Google Drive. **A registered team member must own the file.** The owner's Google Drive email must match the address on your team roster. Set general access to **Restricted**. Share just that file as **Viewer** with the organizer address displayed on the dashboard. Keep it unchanged and accessible until scoring finishes.
 2. In [your dashboard](https://l2s-workshop.github.io/cvpr2027/team-registration.html?mode=login), paste the Drive file link or file ID and the 64-character SHA-256 printed by the packer. Enter the method (up to 160 characters), training data, pretrained weights and compute (up to 400 characters each). Declare external data and weight versions. Keep contact details, credentials and internal paths out of these descriptions.
-3. Select **Submit predictions**. Check your entry history for the receipt and status before retrying. Wait until the current entry is scored or rejected before submitting another.
+3. Select **Submit predictions**. Use **Refresh entries** to check the status. The primary contact receives an email when scoring finishes. Wait until the current entry is scored or rejected before submitting another entry or freezing your final choice.
 
 **Each team gets five submissions in any rolling 30 days.** A distinct receipt counts immediately, including a file later rejected. Drafts and duplicate attempts with the same ZIP digest do not consume additional slots. Each slot reopens exactly 30 days after its receipt. The dashboard shows remaining slots and the next release time.
 
-## 5. Choose the final entry
+## 5. Freeze your final entry and submit a Challenge Extended Abstract
 
-The [development leaderboard](https://l2s-workshop.github.io/cvpr2027/#leaderboard) shows each team's best score, team ID, name, method, training data and pretrained weights. Rosters and contact details stay private. Before the deadline, **freeze one scored entry** on the dashboard. This choice is permanent and ends further submissions.
+The [development leaderboard](https://l2s-workshop.github.io/cvpr2027/#leaderboard) shows each team's best score, team ID, name, method, training data and pretrained weights. Rosters and contact details stay private. Allow time for scoring before the deadline. On the dashboard, select **Freeze this entry** for the scored entry you want us to rank. This choice is permanent and ends further submissions.
 
-Include the exact team ID and registered team name in your [four-page challenge abstract](https://l2s-workshop.github.io/cvpr2027/#abstracts). Keep source code, checkpoints and training records for reproducibility checks.
+Submit a four-page [Challenge Extended Abstract](https://l2s-workshop.github.io/cvpr2027/#abstracts) on OpenReview describing the frozen entry. Use the [CVPR 2027 paper format](https://cvpr.thecvf.com/Conferences/2027/AuthorGuidelines), list all authors and include your exact team ID and registered team name in the abstract. Keep source code, checkpoints and training records for reproducibility checks.
 
 ## Ranking
 
