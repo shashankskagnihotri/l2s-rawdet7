@@ -2,6 +2,8 @@
 
 **Team registration and prediction submissions are open.** Each submission consists of one `predictions.zip` covering all three bit depths. The organizers score the detections against withheld annotations. See the [workshop deadlines](https://l2s-workshop.github.io/cvpr2027/#dates). Paper submissions will open soon on OpenReview.
 
+Read the [Rules of the Challenge](https://l2s-workshop.github.io/cvpr2027/#rules) before entering. Use one team account for all three bit depths.
+
 ## 1. Register your team
 
 1. On [Create account](https://l2s-workshop.github.io/cvpr2027/team-registration.html), enter your team name, primary contact email and each member's full name, email and affiliation. Include the primary contact. Choose a password of 12 to 128 characters.
@@ -20,7 +22,11 @@ hf download shashankskagnihotri/l2s-private-test-images \
   --repo-type dataset --local-dir l2s-inputs
 ```
 
-Use these images for inference only. Train and tune on [public training and validation data](README.md#get-the-public-data). Keep the challenge inputs within your team. Do not match them to other releases, search for annotations, memorize scene-specific answers or transfer predictions or other information between depths.
+Use these images for inference only. Train and tune on [public training and validation data](README.md#get-the-public-data). Keep the challenge inputs within your team. Do not match them to other releases, search for annotations or memorize scene-specific answers.
+
+**Cross-depth information transfer results in disqualification.** Run each depth independently. For example, generate 4-bit predictions using only the 4-bit test images. Never pass test images, features, boxes, labels, confidence scores or other test information between depths.
+
+Duplicate predictions or unusually similar bounding boxes, categories and confidence scores across depths may trigger organizer review. Similarity alone does not establish a violation. The organizers may ask you to reproduce each run with only its assigned bit depth available.
 
 ## 3. Generate predictions
 
@@ -78,7 +84,18 @@ The optional [ONNX tools](README.md#optional-local-onnx-evaluation) are for loca
 
 The [development leaderboard](https://l2s-workshop.github.io/cvpr2027/#leaderboard) shows each team's best score, team ID, name, method, training data and pretrained weights. Rosters and contact details stay private. Allow time for scoring before the deadline. On the dashboard, select **Freeze this entry** for the scored entry you want us to rank. This choice is permanent and ends further submissions.
 
-Submit a four-page [Challenge Extended Abstract](https://l2s-workshop.github.io/cvpr2027/#abstracts) on OpenReview describing the frozen entry. Use the [CVPR 2027 paper format](https://cvpr.thecvf.com/Conferences/2027/AuthorGuidelines), list all authors and include your exact team ID and registered team name in the abstract. Keep source code, checkpoints and training records for reproducibility checks.
+Submit a four-page [Challenge Extended Abstract](https://l2s-workshop.github.io/cvpr2027/#abstracts) on OpenReview describing the frozen entry. Use the [CVPR 2027 paper format](https://cvpr.thecvf.com/Conferences/2027/AuthorGuidelines), list all authors and include your exact team ID and registered team name in the abstract.
+
+## What to keep for reproducibility checks
+
+Retain the following for **each submission** and provide it privately to the organizers on request.
+
+- Exact inference code, including preprocessing and postprocessing, configurations and model checkpoints for each depth.
+- Training code, logs, settings, dataset versions and pretrained weight versions.
+- Software environment and dependency versions, random seeds and commands to reproduce training and run each depth independently.
+- The submitted `predictions.zip` and its SHA-256 checksum.
+
+Keep the code, configurations, checkpoints and training records outside the ZIP.
 
 ## Ranking
 
