@@ -2,11 +2,11 @@
 
 **Team registration and prediction submissions are open.** Each submission consists of one `predictions.zip` covering all three bit depths. The organizers score the detections against withheld annotations. See the [workshop deadlines](https://l2s-workshop.github.io/cvpr2027/#dates). Paper submissions will open soon on OpenReview.
 
-Read the [Rules of the Challenge](https://l2s-workshop.github.io/cvpr2027/#rules) before entering. Use one team account for all three bit depths.
+Read the [Rules of the Challenge](https://l2s-workshop.github.io/cvpr2027/#rules) before entering. Use one team account for all three bit depths. If you have already packed your predictions, follow the [Google Drive upload and sharing checklist](README.md#upload-and-share-on-google-drive).
 
 ## 1. Register your team
 
-1. On [Create account](https://l2s-workshop.github.io/cvpr2027/team-registration.html), enter your team name, primary contact email and each member's full name, email and affiliation. Include the primary contact. Choose a password of 12 to 128 characters.
+1. On [Create account](https://l2s-workshop.github.io/cvpr2027/team-registration.html), enter your team name, primary contact email and each member's full name, email and affiliation. Include the primary contact. Choose a password of 12 to 128 characters. Confirm your team membership and accept the challenge rules.
 2. Keep the workshop tab open. Follow the link in your verification email and select **Complete verification**. Return to the workshop tab, select **I have verified my email**, check the roster and select **Register team**.
 3. Save the permanent ID displayed on your dashboard. IDs use `L2S-` followed by a number, assigned in order of completed registrations. [Sign in](https://l2s-workshop.github.io/cvpr2027/team-registration.html?mode=login) with the primary address and password to manage the team.
 
@@ -74,11 +74,13 @@ The optional [ONNX tools](README.md#optional-local-onnx-evaluation) are for loca
 
 ## 4. Submit through your team dashboard
 
-1. Upload `predictions.zip` to Google Drive. **A registered team member must own the file.** The owner's Google Drive email must match the address on your team roster. Set general access to **Restricted**. Share just that file as **Viewer** with the organizer address displayed on the dashboard. Keep it unchanged and accessible until scoring finishes.
-2. In [your dashboard](https://l2s-workshop.github.io/cvpr2027/team-registration.html?mode=login), paste the Drive file link or file ID and the 64-character SHA-256 printed by the packer. Enter the method (up to 160 characters), training data, pretrained weights and compute (up to 400 characters each). Declare external data and weight versions. Keep contact details, credentials and internal paths out of these descriptions.
+1. Follow the [Google Drive upload and sharing checklist](README.md#upload-and-share-on-google-drive). Upload the original `predictions.zip` to a registered team member's **My Drive**. The owner email must match the roster. Keep general access **Restricted** and share only the file with the organizer address shown on the dashboard. Give the organizer **Viewer** access with downloading and copying enabled. Leave the file unchanged and accessible until scoring finishes.
+2. In [your dashboard](https://l2s-workshop.github.io/cvpr2027/team-registration.html?mode=login), paste the Drive file link or file ID and the 64-character SHA-256 printed by the packer. Follow the [field guide](README.md#submit-on-the-team-dashboard) to describe your method, training data, pretrained weights and computing resources. Keep contact details, credentials and internal paths out of these descriptions.
 3. Select **Submit predictions**. Use **Refresh entries** to check the status. The primary contact receives an email when scoring finishes. Wait until the current entry is scored or rejected before submitting another entry or freezing your final choice.
 
 **Each team gets five submissions in any rolling 30 days.** A distinct receipt counts immediately, including a file later rejected. Drafts and duplicate attempts with the same ZIP digest do not consume additional slots. Each slot reopens exactly 30 days after its receipt. The dashboard shows remaining slots and the next release time.
+
+If Drive access fails after you receive a receipt, fix the permissions and [contact the organizers](mailto:shashank.agnihotri@uni-mannheim.de) with your team ID, receipt time and SHA-256. Uploading the same ZIP to a different link cannot trigger a new evaluation.
 
 ## 5. Freeze your final entry and submit a Challenge Extended Abstract
 
