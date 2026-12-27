@@ -1,45 +1,84 @@
-# Submitting a detector
+# Submit RAWDet-7 predictions
 
-Registration and the official HTTPS endpoint are pending. Use only the URL announced on the [workshop site](https://l2s-workshop.github.io/cvpr2027/). The following is the proposed submission interface.
+**Team registration and prediction submissions are open.** Check the [CVPR 2027 workshop challenge page](https://l2s-workshop.github.io/cvpr2027/#challenge) for deadlines. Each team submits one `predictions.zip` covering all three bit depths. The organizers score the detections against withheld annotations.
 
-## Team account
+## 1. Register your team
 
-[Preview the registration page](https://l2s-workshop.github.io/cvpr2027/team-registration.html). One registration covers 4, 6 and 8 bits together. Once accounts open, list each member’s name, email and affiliation. You must be on the roster. Select a primary email belonging to a listed team member.
+1. On [Create account](https://l2s-workshop.github.io/cvpr2027/team-registration.html), enter your team name, primary contact email and each member's full name, email and affiliation. Include the primary contact. Choose a password of 12 to 128 characters.
+2. Follow the verification email. Return to the workshop tab, select **I've verified my email** and confirm the roster.
+3. Save the permanent ID displayed on your dashboard. IDs use `L2S-` followed by a number, assigned in order of completed registrations. [Sign in](https://l2s-workshop.github.io/cvpr2027/team-registration.html?mode=login) with the primary address and password to manage the team.
 
-The team receives a permanent L2S ID and a temporary password at the primary address. Sign in, choose a new password of 12 to 128 characters and sign in again. Manage your roster and team name through the dashboard. The ID and primary address stay fixed. Only the team ID and name appear on the board with the method details and scores. Individual names, emails and affiliations remain private.
+## 2. Request the unlabeled images
 
-## Command-line upload
+The **primary contact** should open the [L2S private test images](https://huggingface.co/datasets/shashankskagnihotri/l2s-private-test-images) using a Hugging Face account with the same verified email as the team registration. Enter the exact team ID and agree to keep the images within your registered team. Organizers manually review requests against completed registrations.
 
-When submissions open, request a one-hour token in the dashboard. A fresh token replaces your team’s previous one. Use the token only with the announced WiFO endpoint. Never give the submission client your account password. Keep the token out of notebooks, logs, repository files and ZIPs. The same quota applies across renamed accounts. Install the Python package `requests` for the client.
+After approval, use the [Hugging Face CLI](https://huggingface.co/docs/huggingface_hub/guides/cli) with the approved account. From the starter repository root, allow about 69 GiB for 174 archives.
 
 ```bash
-read -r -p 'Official HTTPS API base URL: ' L2S_API
-export L2S_API
-python submit.py status
-read -rs -p 'Team token: ' L2S_TOKEN
-export L2S_TOKEN
-python submit.py upload runs/entry.zip
-python submit.py entries
-python submit.py leaderboard
-unset L2S_TOKEN
+hf auth login
+hf download shashankskagnihotri/l2s-private-test-images \
+  --repo-type dataset --local-dir l2s-inputs
 ```
 
-Upload sends a SHA-256 digest and the ZIP as the request body. If the connection drops, look up your entry before retrying. Re-uploading identical bytes returns the same ID. Each team gets five quantitative submissions per calendar month, using Anywhere on Earth (UTC−12). After scoring, `python submit.py freeze ENTRY_ID` **permanently** selects one entry and prevents further submissions.
+Use these images for inference only. Train and tune on [public training and validation data](README.md#get-the-public-data). Keep the challenge inputs within your team. Do not match them to other releases, search for annotations, memorize scene-specific answers or transfer predictions or other information between depths.
 
-## File contract
+## 3. Generate predictions
 
-One ZIP (stored or deflated, at most 3 GiB compressed and uncompressed) contains exactly four regular files at its root. Use no external weights, symlinks, encryption, or code. Each model uses standard ONNX operators with no custom functions, accepts one dynamic float32 RGB tensor [1,3,H,W] in [0,1] and returns one float32 [N,6] tensor. A row is [left, top, right, bottom, confidence, class]. Coordinates are absolute in the supplied image. The right and bottom edges may equal width and height. Scores are in [0,1]. Return finite, positive-area boxes inside the frame, at most 700 per image, or shape [0,6] if no objects were detected.
+Each depth contains the same 7,313 scenes. The dataset's `read_images.py` verifies the archives and yields `(image_id, rgb)` from `iter_images(root, bits)`. Preserve every numeric ID from `images.json`, including images with identical pixels or no detections. The RGB PNGs already include the challenge transform. For normalized input, divide the unsigned 8-bit RGB codes by 15, 63 or 255 for 4, 6 or 8 bits respectively. Use only the assigned depth for each prediction.
 
-| File | Purpose |
-| --- | --- |
-| 4.onnx | Detector for 16 codes per channel |
-| 6.onnx | Detector for 64 codes per channel |
-| 8.onnx | Detector for 256 codes per channel |
-| metadata.json | UTF-8 object with four nonempty, single-line string fields, 16 KiB maximum |
+For the [trained PyTorch starter](README.md#train-and-validate), run the following in the training environment from the repository root. Set `PYTHONPATH` to the approved download so the script can import its reader.
 
-The metadata keys are `method`, `training_data`, `pretrained` and `compute`. Declare all datasets and pretrained checkpoints, including versions. The leaderboard publishes your team ID, name, method, training data and pretrained weights. Use public descriptions and keep credentials, internal paths and contact information out of these fields. Class IDs in order from 1 through 7 are car, truck, tram, person, bicycle, motorcycle and bus.
+```bash
+set -e
+for b in 4 6 8; do
+  PYTHONPATH="$PWD/l2s-inputs" python predict.py --bits "$b" \
+    --checkpoint "runs/train-$b/latest.pt" --out "runs/predict-$b"
+done
+python prediction_zip.py --four runs/predict-4/4.jsonl \
+  --six runs/predict-6/6.jsonl --eight runs/predict-8/8.jsonl \
+  --out predictions.zip
+```
 
-The server supplies only one depth to a fresh offline worker. It divides the integer codes by 15, 63 or 255 respectively. The model must perform its own resizing and return boxes in original input coordinates. Each depth is scored on the same scenes. Do not match against stored images, use test data for fitting, embed answers or substitute outputs from another depth. Final verification includes training data and source review.
+The starter defaults to CUDA. Use `--device cpu` for CPU inference. Repeat the same prediction command to resume. Choose a fresh output directory for a changed checkpoint or configuration. The packer prints the ZIP's SHA-256 and refuses to overwrite an existing ZIP.
+
+### Your own detector
+
+Write three UTF-8 files named `4.jsonl`, `6.jsonl` and `8.jsonl` in a `predictions/` directory. Each file needs exactly one JSON object per image ID from 1 through 7,313. These two examples illustrate the format.
+
+```jsonl
+{"image_id":1,"detections":[{"image_id":1,"category_id":3,"score":0.86,"bbox":[20,14,73,55]}]}
+{"image_id":2,"detections":[]}
+```
+
+- Each detection repeats its row's integer `image_id`. Use a numeric confidence in [0, 1] and integer `category_id` from the table.
+- `bbox` is `[left, top, width, height]` in the original PNG's pixel coordinates. Use finite values, positive width and height, and keep boxes entirely inside the frame. The scorer checks the actual image dimensions.
+- Include at most 700 detections per image. Keep the line length, including the newline, within 256 KiB and each file within 1 GiB.
+
+| Category ID | 1 | 2 | 3 | 4 | 5 | 6 | 7 |
+|---|---|---|---|---|---|---|---|
+| Class | car | truck | tram | person | bicycle | motorcycle | bus |
+
+Run the standard-library packer. It checks all 21,939 records and creates a ZIP of at most 3 GiB containing only the three JSONL files at the root.
+
+```bash
+python prediction_zip.py --predictions predictions --out predictions.zip
+```
+
+The optional [ONNX tools](README.md#optional-local-onnx-evaluation) are for local development. Keep model files, source code, images and metadata outside the prediction ZIP.
+
+## 4. Submit through your team dashboard
+
+1. Upload `predictions.zip` to Google Drive. **A registered team member must own the file.** The owner's Google Drive email must match the address on your team roster. Set general access to **Restricted**. Share just that file as **Viewer** with the organizer address displayed on the dashboard. Keep it unchanged and accessible until scoring finishes.
+2. In [your dashboard](https://l2s-workshop.github.io/cvpr2027/team-registration.html?mode=login), paste the Drive file link or file ID and the 64-character SHA-256 printed by the packer. Enter the method (up to 160 characters), training data, pretrained weights and compute (up to 400 characters each). Declare external data and weight versions. Keep contact details, credentials and internal paths out of these descriptions.
+3. Select **Submit predictions**. Check your entry history for the receipt and status before retrying. Wait until the current entry is scored or rejected before submitting another.
+
+**Each team gets five submissions in any rolling 30 days.** A distinct receipt counts immediately, including a file later rejected. Drafts and duplicate attempts with the same ZIP digest do not consume additional slots. Each slot reopens exactly 30 days after its receipt. The dashboard shows remaining slots and the next release time.
+
+## 5. Choose the final entry
+
+The [development leaderboard](https://l2s-workshop.github.io/cvpr2027/#leaderboard) shows each team's best score, team ID, name, method, training data and pretrained weights. Rosters and contact details stay private. Before the deadline, **freeze one scored entry** on the dashboard. This choice is permanent and ends further submissions.
+
+Include the exact team ID and registered team name in your [four-page challenge abstract](https://l2s-workshop.github.io/cvpr2027/#abstracts). Keep source code, checkpoints and training records for reproducibility checks.
 
 ## Ranking
 
@@ -47,4 +86,4 @@ Compute COCO bounding-box AP at IoU 0.50 to 0.95 in increments of 0.05, independ
 
     L2S = 600 / (3/q_4 + 2/q_6 + 1/q_8)
 
-A model matching the reference at every depth scores 100. Paper results on public validation cannot be substituted for the private reference.
+A model matching the reference at every depth scores 100. Paper results on public validation cannot be substituted for the challenge reference.

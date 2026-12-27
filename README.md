@@ -1,11 +1,13 @@
 # RAWDet-7 · Learning to Sense 2.0
 
-Train on the public RAW mosaics, evaluate locally on all public validation images and export one detector per input depth. The challenge uses **4, 6 and 8 bits** with a single frozen log + gamma transform. The paper experiments that learn gamma are separate baselines.
+Train on the public RAW mosaics, evaluate on public validation images and package detections for the RAWDet-7 challenge at CVPR 2027. The challenge uses **4, 6 and 8 bits** with a single frozen log + gamma transform. The paper experiments that learn gamma are separate baselines.
 
 - [Dataset](https://huggingface.co/datasets/shashankskagnihotri/RawDet-7) · [Paper](https://openreview.net/pdf?id=UHTJrsYieo) · [Authors' code](https://github.com/Mishalfatima/RawDet-7/tree/1e025fdfcb4e8d537ea64abdf91a3dcd652c5e8d)
 - [Benchmark notes](BENCHMARKS.md) · [Submission guide](SUBMISSION.md)
 
-[Workshop and challenge](https://l2s-workshop.github.io/cvpr2027/). **Provisional protocol.** The released exponent 0.9436815977096558 maps the image-weighted median of public training log intensities to 0.5. We have no released jointly trained exponent from the paper. Entries are closed for now.
+**Team registration and prediction submissions are open.** [Create a team account](https://l2s-workshop.github.io/cvpr2027/team-registration.html) with the primary contact's email and a password, or [sign in](https://l2s-workshop.github.io/cvpr2027/team-registration.html?mode=login). One permanent team ID covers all three depths. Check the [workshop site](https://l2s-workshop.github.io/cvpr2027/#challenge) for submission dates.
+
+The provisional challenge exponent 0.9436815977096558 maps the image-weighted median of public training log intensities to 0.5. We have no released jointly trained exponent from the paper.
 
 ## Look up previous results
 
@@ -42,11 +44,11 @@ Use a new empty extraction destination. The loader needs `annotations_coco/{trai
 
 The audit checks annotation identities, categories, confidence, geometry, split separation by sensor and stem, and nonempty RAW/sRGB files. It does not decode or hash every photo. The loader checks mosaic shape and range during use. The original annotation coordinates, including partly off-frame boxes, stay intact for COCO evaluation. Training clips to the visible image after scaling.
 
-## Private evaluation
+## Challenge inputs and predictions
 
-Use the public validation split for local evaluation. Submit three detectors, one per depth. The organizers evaluate them on the same held-out scenes with a separate offline runtime for each depth. Each detector receives only the RGB values at its assigned depth, normalized by 15, 63 or 255. The server applies the challenge transform before inference. Do not apply it a second time.
+After confirming the roster, the primary contact can [request the unlabeled challenge images](https://huggingface.co/datasets/shashankskagnihotri/l2s-private-test-images) with the team's L2S ID and matching verified email. Organizers review each request. Keep the download within your registered team and use it for inference only.
 
-Test inputs and annotations are private. Do not train or tune on evaluation scenes, search for matching scenes, use stored predictions or pass information between detectors. See the [submission guide](SUBMISSION.md) for the file format and scoring rule.
+The challenge uses 7,313 scenes at each depth. Run your detector independently on the supplied 4-, 6- and 8-bit RGB inputs. The organizers score your predictions against withheld annotations. A registered team member must own the uploaded ZIP in Google Drive, and their Drive email must match the roster. See the [submission guide](SUBMISSION.md) for the download, inference commands, JSONL format, ZIP packer and limit of five receipts per team in any rolling 30 days.
 
 ## Train and validate
 
@@ -67,8 +69,6 @@ for b in 4 6 8; do
     --out "runs/train-$b"
   python -m rawdet7 validate --data "$DATA" --checkpoint "runs/train-$b/latest.pt" \
     --out "runs/val-$b"
-  python -m rawdet7 export --data "$DATA" --checkpoint "runs/train-$b/latest.pt" \
-    --out "runs/models/$b.onnx"
 done
 ```
 
@@ -78,31 +78,28 @@ Rerunning the same command resumes the last completed epoch. Each epoch uses a s
 
 The validation directory includes a resumable `predictions.jsonl`, `detections.json` in original annotation coordinates, `coverage.json`, `run.json` and `metrics.json`. Scores use pycocotools bbox AP over ten IoUs from 0.50 through 0.95. All expected image IDs, including empty detections, must be present. Keep the extracted image tree immutable when resuming.
 
+With trained checkpoints for all three depths and approved access, [generate challenge predictions](SUBMISSION.md#3-generate-predictions). The public validation outputs use a different image set.
+
 ## Implement a detector
 
 1. Replace `starter(pretrained)` in [models.py](rawdet7/models.py) with a factory returning a PyTorch module. Build exactly the same architecture for initialization and checkpoint restoration. The default transform already skips the detector's internal resize.
 2. Training calls `model(images, targets)` with a list of CHW float32 RGB tensors in [0, 1] and per-image dictionaries. Boxes are `N x 4` float32 absolute `xyxy` in the resized image. Labels are int64 IDs 1 through 7. Return a dictionary of scalar losses.
 3. Evaluation calls `model(images)`. Return one dictionary per image with `boxes`, `scores` and `labels` on the same grid. Emit empty tensors with shapes `(0,4)`, `(0,)`, `(0,)` when appropriate.
-4. [ExportAdapter](rawdet7/submission.py) resizes a native image with nearest-neighbor sampling and maps predicted boxes back. Adapt it if your detector handles geometry internally. Use standard ONNX operators, one dynamic float32 RGB input of shape `1 x 3 x H x W` and one float32 output of shape `N x 6`. Each row is `x1 y1 x2 y2 score category_id` in original input pixels. Validate the exported model with real images before submitting. Shape checking alone cannot establish prediction parity.
+4. For optional local ONNX export, [ExportAdapter](rawdet7/submission.py) resizes a native image with nearest-neighbor sampling and maps predicted boxes back. Adapt it if your detector handles geometry internally. Use standard ONNX operators, one dynamic float32 RGB input of shape `1 x 3 x H x W` and one float32 output of shape `N x 6`. Each row is `x1 y1 x2 y2 score category_id` in original input pixels. Validate the exported model on public validation images. Shape checking alone cannot establish prediction parity.
 
 | ID | 1 | 2 | 3 | 4 | 5 | 6 | 7 |
 |---|---|---|---|---|---|---|---|
 | Label | car | truck | tram | person | bicycle | motorcycle | bus |
 
-Write `metadata.json` with exactly four nonempty, printable strings named `method`, `training_data`, `pretrained` and `compute`. Declare all external data and weights.
+## Optional local ONNX evaluation
+
+You can export the starter and run ONNX Runtime over the entire public validation set. Compare the resulting metrics with your PyTorch validation metrics. The legacy `python -m rawdet7 package` command bundles models for local use only. Challenge entries contain predictions.
 
 ```bash
-python -m rawdet7 package --models runs/models --metadata metadata.json --out runs/entry.zip
-```
-
-The packager includes only those fields and the three ONNX files, even if the directory contains other artifacts. The server supplies one bit depth per model and only pixel values. The test image filenames, reference scores and labels are unnecessary for inference.
-
-## Score the exported models locally
-
-The optional command below runs ONNX Runtime over the entire public validation set. It uses the same normalized, native-size RGB input and output checks as server inference. Compare the resulting metrics with your PyTorch validation metrics.
-
-```bash
+set -e
 for b in 4 6 8; do
+  python -m rawdet7 export --data "$DATA" --checkpoint "runs/train-$b/latest.pt" \
+    --out "runs/models/$b.onnx"
   python -m rawdet7 validate-onnx --data "$DATA" --bits "$b" --gamma-file gamma.json \
     --onnx "runs/models/$b.onnx" --out "runs/onnx-$b"
 done

@@ -7,3 +7,5 @@ __pycache__/
 runs/
 data/
 .env
+l2s-inputs/
+predictions/
