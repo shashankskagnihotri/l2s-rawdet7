@@ -56,11 +56,13 @@ The public training loader uses sensor specifications in [data.py](rawdet7/data.
 
 ## Choose a quantizer
 
-Omit `--quantizer` to use the exact [baseline bins](rawdet7/lut.json). For native code x, native bit depth n and target depth b, the baseline computes
+Omit `--quantizer` to use the [official baseline bins](rawdet7/lut.json). The log + gamma curve uses native code x, native bit depth n and target depth b.
 
 ```text
 floor((2**b - 1) * (log2(1 + x) / n)**0.9436815977096558)
 ```
+
+The supplied integer boundaries define the exact baseline. Recomputing the curve in a different floating-point precision can move a boundary by one or more sensor codes. For example, 24-bit code 1,615,019 maps to 13 at 4 bits. Use the supplied tables to reproduce the organizer's results.
 
 The exponent comes from public training statistics. The paper's learned gamma experiments are separate. See [calibration](BENCHMARKS.md#frozen-challenge-calibration).
 

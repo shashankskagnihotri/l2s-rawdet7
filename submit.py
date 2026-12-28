@@ -9,7 +9,7 @@ if __name__ == "__main__":
     main()
     print(
         "\nPacked locally. No file has been uploaded or submitted.\n"
-        "1. Copy the organizer email shown under Submit model bundle on the team dashboard.\n"
+        "1. When intake is open, copy the organizer email under Submit model bundle on the dashboard.\n"
         "   https://l2s-workshop.github.io/cvpr2027/team-registration.html?mode=login\n"
         "2. Upload the ZIP to a registered team member's private My Drive.\n"
         "   https://drive.google.com/drive/my-drive\n"
