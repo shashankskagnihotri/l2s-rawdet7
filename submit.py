@@ -1,14 +1,15 @@
-"""Pack locally and show the Drive and dashboard steps for a RAWDet-7 entry."""
+"""Package three detector graphs and their quantizer for organizer inference."""
 import sys
 
-from prediction_zip import main
+from rawdet7.__main__ import main
 
 
 if __name__ == "__main__":
+    sys.argv.insert(1, "package")
     main()
     print(
         "\nPacked locally. No file has been uploaded or submitted.\n"
-        "1. Copy the organizer email shown under Submit predictions on the team dashboard.\n"
+        "1. Copy the organizer email shown under Submit model bundle on the team dashboard.\n"
         "   https://l2s-workshop.github.io/cvpr2027/team-registration.html?mode=login\n"
         "2. Upload the ZIP to a registered team member's private My Drive.\n"
         "   https://drive.google.com/drive/my-drive\n"

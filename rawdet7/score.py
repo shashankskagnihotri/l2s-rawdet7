@@ -67,10 +67,13 @@ def evaluate(ground_truth, per_image, out):
 
 def compare(args):
     """Compute a local three-depth score only on matching public validation runs."""
+    import hashlib
+    from . import codec
     from .data import SPLITS
 
     count, _ = SPLITS["val"]
     gamma = json.loads((Path(__file__).parent / "lut.json").read_text())["gamma"]
+    expected = codec.load_quantizer(args.quantizer)
     weights = {4: 3, 6: 2, 8: 1}
     aps = {}
     anchor = None
@@ -94,10 +97,20 @@ def compare(args):
             anchor = (cfg["val_sha256"], ids)
         else:
             if (anchor != (cfg["val_sha256"], ids) or cfg["mode"] != "challenge" or
-                    cfg["bits"] != bits or cfg["gamma"] != gamma[str(bits)]):
-                raise ValueError(f"{path}: mismatched validation data, gamma, depth or mode")
+                    cfg["bits"] != bits):
+                raise ValueError(f"{path}: mismatched validation data, depth or mode")
+            recorded = cfg.get("first_code")
+            if recorded is None:
+                # Legacy records tracked only the released scalar exponent.
+                if args.quantizer is not None or cfg["gamma"] != gamma[str(bits)]:
+                    raise ValueError(f"{path}: missing quantizer provenance")
+            else:
+                codec.validate(recorded)
+                if any(recorded[k] != expected[k] for k in expected if k.endswith(f"-{bits}")):
+                    raise ValueError(f"{path}: validation used a different quantizer")
             aps[bits] = ap
     gaps = {b: 1 - aps[b] / reference for b in weights}
     score = 100 * sum(weights.values()) / sum(w / max(aps[b] / reference, 1e-6) for b, w in weights.items())
     print(json.dumps({"split": "public validation", "reference": reference, "AP": aps,
+                      "quantizer_sha256": hashlib.sha256(codec.dumps_quantizer(expected)).hexdigest(),
                       "gaps": gaps, "local_L2S": score}, indent=2))

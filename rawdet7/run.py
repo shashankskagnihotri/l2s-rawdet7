@@ -14,7 +14,7 @@ import numpy as np
 import torch
 
 from .data import CLASSES, PublicSplit
-from .imaging import Frames, Quantizer, read_srgb, target
+from .imaging import Frames, Quantizer, challenge_config, read_srgb, target
 from .models import BERT_REVISION, CONFIGS, GDINO_SHA256, build, sha256
 from .score import detections, evaluate, save
 
@@ -118,7 +118,7 @@ def restore(path):
 def initialize(cfg, state=None, device=None):
     device = device or cfg["device"]
     model = build(cfg["model"], cfg["mode"], initialize=state is None)
-    quantizer = Quantizer(cfg["mode"], cfg["bits"], cfg["gamma"])
+    quantizer = Quantizer.from_config(cfg)
     if state is not None:
         model.load_state_dict(state["model"], strict=True)
         quantizer.load_state_dict(state["quantizer"], strict=True)
@@ -133,18 +133,19 @@ def train(args):
         raise ValueError("sRGB input is 8-bit")
     if gdino and args.mode not in ("loggamma", "gamma1", "srgb-gamma", "srgb-loggamma"):
         raise ValueError("Use zero-shot for GDINO without a trainable scalar")
-    gamma = args.gamma
-    if args.gamma_file is not None:
-        gamma = float(json.loads(args.gamma_file.read_text())[str(args.bits)])
-    if (args.mode == "challenge") != (gamma is not None):
-        raise ValueError("Supply --gamma or --gamma-file for challenge mode only")
+    if args.mode == "challenge":
+        encoding = challenge_config(args)
+    else:
+        if any(v is not None for v in (args.quantizer, args.gamma, args.gamma_file)):
+            raise ValueError("--quantizer, --gamma and --gamma-file require challenge mode")
+        encoding = dict(gamma=None)
     if min(args.epochs, args.batch) <= 0 or args.workers < 0:
         raise ValueError("Invalid training settings")
     seed_all(args.seed)
     data = PublicSplit(args.data, "train", args.source)
     cfg = dict(**provenance(args.model, args.device), data=str(args.data.resolve()),
                train_sha256=data.sha256, source=args.source, bits=args.bits, mode=args.mode,
-               gamma=gamma, epochs=args.epochs, batch=args.batch, device_arg=args.device,
+               **encoding, epochs=args.epochs, batch=args.batch, device_arg=args.device,
                workers=args.workers, seed=args.seed, lr=1e-5 if gdino else 0.0025,
                optimizer="AdamW, wd=0" if gdino else "SGD, Nesterov=0.9, wd=0.001")
     cfg["hardware"] = cfg.pop("device")
@@ -246,7 +247,8 @@ def validate(args):
         cfg = dict(model="gdino", mode=args.mode, bits=args.bits, gamma=None)
     dataset = PublicSplit(args.data, "val", args.source)
     run = dict(**provenance(cfg["model"], args.device), mode=cfg["mode"], bits=cfg["bits"],
-               checkpoint=ckpt, gamma=cfg["gamma"], data=str(args.data.resolve()),
+               checkpoint=ckpt, gamma=cfg["gamma"], first_code=cfg.get("first_code"),
+               data=str(args.data.resolve()),
                val_sha256=dataset.sha256, source=args.source)
     with run_dir(args.out, run):
         model, quantizer = initialize(cfg, state, args.device)

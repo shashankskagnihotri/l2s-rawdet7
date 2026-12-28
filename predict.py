@@ -1,5 +1,6 @@
 """Run a trained starter on one depth of the approved, unlabeled L2S images."""
 import argparse
+import importlib.util
 import json
 from pathlib import Path
 
@@ -11,22 +12,37 @@ def main():
     parser.add_argument("--bits", type=int, required=True, choices=(4, 6, 8))
     parser.add_argument("--checkpoint", type=Path, required=True)
     parser.add_argument("--out", type=Path, required=True, help="Run directory for this depth")
+    parser.add_argument("--raw-root", type=Path,
+                        help="Directory with the approved read_raw.py and native archives. "
+                             "Omit only when using the prequantized baseline PNGs.")
     parser.add_argument("--device", default="cuda")
     args = parser.parse_args()
 
     import torch
     from torch.nn import functional as F
+    from rawdet7 import codec
     from rawdet7.imaging import output_size
     from rawdet7.models import sha256
     from rawdet7.run import initialize, provenance, restore, run_dir, seed_all
     from rawdet7.score import detections
 
     # Use the reader and matching manifests from the same approved download.
-    import read_images
-    reader = Path(read_images.__file__).resolve()
-    root = reader.parent
-    images, _ = read_images.index(root)
-    sizes = {im["image_id"]: (im["width"], im["height"]) for im in images}
+    if args.raw_root is not None:
+        root = args.raw_root.resolve(strict=True)
+        reader = root / "read_raw.py"
+        spec = importlib.util.spec_from_file_location("read_raw", reader)
+        read_raw = importlib.util.module_from_spec(spec)
+        spec.loader.exec_module(read_raw)
+        images = read_raw.index(root)
+        sizes = {im["image_id"]: (im["width"] // 2, im["height"] // 2) for im in images}
+        inputs = (reader, root / "raw_index.json", root / "raw.sha256")
+    else:
+        import read_images
+        reader = Path(read_images.__file__).resolve()
+        root = reader.parent
+        images, _ = read_images.index(root)
+        sizes = {im["image_id"]: (im["width"], im["height"]) for im in images}
+        inputs = (reader, root / "images.json", root / "shards.sha256")
     wire.require(set(sizes) == set(range(1, wire.N_IMAGES + 1)), "Unexpected image IDs")
 
     seed_all(42)
@@ -38,18 +54,26 @@ def main():
                  and cfg["bits"] == args.bits, "Expected a matching challenge-mode starter checkpoint")
     metadata = dict(provenance("starter", args.device), bits=args.bits, checkpoint=digest,
                     predictor=sha256(__file__), packer=sha256(wire.__file__), seed=42,
-                    inputs={p.name: sha256(p) for p in (reader, root / "images.json",
-                                                        root / "shards.sha256")})
+                    inputs={p.name: sha256(p) for p in inputs})
     with run_dir(args.out, metadata), torch.inference_mode():
         path = args.out / f"{args.bits}.jsonl"
         partial = path.with_suffix(".partial")
         if not path.exists():
-            model, _ = initialize(cfg, state, args.device)
+            model, quantizer = initialize(cfg, state, args.device)
             model.eval()
             del state
+            tables = quantizer.boundaries()
+            if args.raw_root is not None:
+                frames = ((i, codec.quantize(raw, n, args.bits, tables))
+                          for i, raw, n in read_raw.iter_raw(root))
+            else:
+                baseline = codec.load_quantizer()
+                wire.require(all(tables[k] == baseline[k] for k in baseline if k.endswith(f"-{args.bits}")),
+                             "Custom quantizers require --raw-root with native inputs")
+                frames = read_images.iter_images(root, args.bits)
             with partial.open("a+b") as output:
                 output.seek(0)
-                for image_id, rgb in read_images.iter_images(root, args.bits):
+                for image_id, rgb in frames:
                     old = output.readline(wire.MAX_LINE + 1)
                     if old:
                         wire.require(len(old) <= wire.MAX_LINE, "Oversized prediction record")

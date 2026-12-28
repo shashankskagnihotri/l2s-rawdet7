@@ -1,8 +1,8 @@
-# Submit RAWDet-7 predictions
+# Submit RAWDet-7 models
 
-**Team registration and prediction submissions are open.** Each submission consists of one `predictions.zip` covering all three bit depths. The organizers score the detections against withheld annotations. See the [workshop deadlines](https://l2s-workshop.github.io/cvpr2027/#dates). Paper submissions will open soon on OpenReview.
+**Registration is open. Model submissions are paused.** This guide supersedes any email instructions to upload predictions. The dashboard will accept a single `models.zip` containing three ONNX detectors, a quantizer and method details.
 
-Read the [Rules of the Challenge](https://l2s-workshop.github.io/cvpr2027/#rules) before entering. Use one team account for all three bit depths. If you have already packed your predictions, follow the [Google Drive upload and sharing checklist](README.md#upload-and-share-on-google-drive).
+Organizers generate all detections on the 7,313 evaluation scenes and score them against withheld annotations. See the [challenge rules](https://l2s-workshop.github.io/cvpr2027/#rules) and [deadlines](https://l2s-workshop.github.io/cvpr2027/#dates).
 
 ## 1. Register your team
 
@@ -14,69 +14,52 @@ Read the [Rules of the Challenge](https://l2s-workshop.github.io/cvpr2027/#rules
 
 The **primary contact** should open the [L2S private test images](https://huggingface.co/datasets/shashankskagnihotri/l2s-private-test-images) using a Hugging Face account with the same verified email as the team registration. Enter the exact team ID and agree to keep the images within your registered team. Organizers manually review requests against completed registrations.
 
-After approval, use the [Hugging Face CLI](https://huggingface.co/docs/huggingface_hub/guides/cli) with the approved account. From the starter repository root, allow about 69 GiB for 174 archives.
+After approval, use the [Hugging Face CLI](https://huggingface.co/docs/huggingface_hub/guides/cli) with the approved account. The lossless RAW data occupy about 114.24 GiB. The download filter skips the optional prequantized PNGs.
 
 ```bash
 hf auth login
 hf download shashankskagnihotri/l2s-private-test-images \
-  --repo-type dataset --local-dir l2s-inputs
+  --repo-type dataset --local-dir l2s-inputs \
+  --include 'raw/*' raw_index.json raw.sha256 read_raw.py
 ```
 
-Use these images for inference only. Train and tune on [public training and validation data](README.md#get-the-public-data). Keep the challenge inputs within your team. Do not match them to other releases, search for annotations or memorize scene-specific answers.
+Keep these images within your registered team. Train and tune only on development data. Never match test scenes to other releases, search for annotations, encode test answers in your model or calibrate on the test set. **Cross-depth information transfer results in disqualification.**
 
-**Cross-depth information transfer results in disqualification.** Run each depth independently. For example, generate 4-bit predictions using only the 4-bit test images. Never pass test images, features, boxes, labels, confidence scores or other test information between depths.
+## 3. Local inference
 
-Duplicate predictions or unusually similar bounding boxes, categories and confidence scores across depths may trigger organizer review. Similarity alone does not establish a violation. The organizers may ask you to reproduce each run with only its assigned bit depth available.
+The reader exposes `(image_id, mosaic, native_bits)` in ID order, with unsigned native RGGB sensor values. Use the supplied bit depth for each mosaic. File dtype and image maxima do not determine the sensor range. One 2×2 cell yields one RGB pixel. Boxes use this half-width, half-height RGB grid.
 
-## 3. Generate predictions
-
-Each depth contains the same 7,313 scenes. The dataset's `read_images.py` verifies the archives and yields `(image_id, rgb)` from `iter_images(root, bits)`. Preserve every numeric ID from `images.json`, including images with identical pixels or no detections. The RGB PNGs already include the challenge transform. For normalized input, divide the unsigned 8-bit RGB codes by 15, 63 or 255 for 4, 6 or 8 bits respectively. Use only the assigned depth for each prediction.
-
-For the [trained PyTorch starter](README.md#train-and-validate), run the following in the training environment from the repository root. Set `PYTHONPATH` to the approved download so the script can import its reader.
+For a [trained starter](README.md#train-and-validate), the following runs inference independently at each depth. Local inference is optional. It can resume using the same output directory and checkpoint.
 
 ```bash
 set -e
 for b in 4 6 8; do
-  PYTHONPATH="$PWD/l2s-inputs" python predict.py --bits "$b" \
+  python predict.py --raw-root l2s-inputs --bits "$b" \
     --checkpoint "runs/train-$b/latest.pt" --out "runs/predict-$b"
 done
-python prediction_zip.py --four runs/predict-4/4.jsonl \
-  --six runs/predict-6/6.jsonl --eight runs/predict-8/8.jsonl \
-  --out predictions.zip
 ```
 
-The starter defaults to CUDA. Use `--device cpu` for CPU inference. Repeat the same prediction command to resume. Choose a fresh output directory for a changed checkpoint or configuration. The packer prints the ZIP's SHA-256 and refuses to overwrite an existing ZIP.
+To use the precomputed log + gamma baseline instead, download `4bit/*`, `6bit/*`, `8bit/*`, `images.json`, `shards.sha256` and `read_images.py`. Omit `--raw-root` and set `PYTHONPATH="$PWD/l2s-inputs"`. Do not requantize these RGB PNGs. The baseline uses 8-bit containers holding integer values from 0 to 15, 63 or 255.
 
 ### Your own detector
 
-Write three UTF-8 files named `4.jsonl`, `6.jsonl` and `8.jsonl` in a `predictions/` directory. Each file needs exactly one JSON object per image ID from 1 through 7,313. These two examples illustrate the format.
+[Choose a quantizer](README.md#choose-a-quantizer) and [pack your models](README.md#pack-your-models). The organizer applies the tables before invoking any submitted model. The isolated CPU worker receives one ONNX detector and the RGB codes for its own depth. Neither a RAW mosaic nor a sample ID is a detector input.
 
-```jsonl
-{"image_id":1,"detections":[{"image_id":1,"category_id":3,"score":0.86,"bbox":[20,14,73,55]}]}
-{"image_id":2,"detections":[]}
-```
-
-- Each detection repeats its row's integer `image_id`. Use a numeric confidence in [0, 1] and integer `category_id` from the table.
-- `bbox` is `[left, top, width, height]` in the original PNG's pixel coordinates. Use finite values, positive width and height, and keep boxes entirely inside the frame. The scorer checks the actual image dimensions.
-- Include at most 700 detections per image. Keep the line length, including the newline, within 256 KiB and each file within 1 GiB.
+- Use a single float32 tensor `[1, 3, H, W]` in RGB order with dynamic spatial dimensions and values in [0, 1]. Include resizing and all downstream preprocessing in the detector.
+- Return one float32 tensor `[N, 6]` with up to 700 finite rows. Each row is `x1, y1, x2, y2, score, category_id` on the input RGB grid. Boxes must have positive area and stay inside the frame. Scores are in [0, 1]. Return shape `[0, 6]` for no detections.
+- Use standard ONNX inference operators with self-contained weights. External tensors, custom operators and functions are unsupported. The runtime has no network access.
+- Each CPU worker runs a single model with one inference thread. The worker and the organizer's preprocessing share 12 GiB of RAM. Allow up to 180 seconds for model loading, 180 seconds for any one frame and four hours in total for a group of up to 320 frames. The group limit includes loading and preprocessing.
+- Keep the three depths independent. Retain the exact source, training manifests and checkpoints for organizer review. Similar predictions across depths may trigger a review.
 
 | Category ID | 1 | 2 | 3 | 4 | 5 | 6 | 7 |
 |---|---|---|---|---|---|---|---|
 | Class | car | truck | tram | person | bicycle | motorcycle | bus |
 
-Run the standard-library packer. It checks all 21,939 records and creates a ZIP of at most 3 GiB containing only the three JSONL files at the root.
-
-```bash
-python prediction_zip.py --predictions predictions --out predictions.zip
-```
-
-The optional [ONNX tools](README.md#optional-local-onnx-evaluation) are for local development. Keep model files, source code, images and metadata outside the prediction ZIP.
-
 ## 4. Submit through your team dashboard
 
-1. Follow the [Google Drive upload and sharing checklist](README.md#upload-and-share-on-google-drive). Upload the original `predictions.zip` to a registered team member's **My Drive**. The owner email must match the roster. Keep general access **Restricted** and share only the file with the organizer address shown on the dashboard. Give the organizer **Viewer** access with downloading and copying enabled. Leave the file unchanged and accessible until scoring finishes.
-2. In [your dashboard](https://l2s-workshop.github.io/cvpr2027/team-registration.html?mode=login), paste the Drive file link or file ID and the 64-character SHA-256 printed by the packer. Follow the [field guide](README.md#submit-on-the-team-dashboard) to describe your method, training data, pretrained weights and computing resources. Keep contact details, credentials and internal paths out of these descriptions.
-3. Select **Submit predictions**. Use **Refresh entries** to check the status. The primary contact receives an email when scoring finishes. Wait until the current entry is scored or rejected before submitting another entry or freezing your final choice.
+1. When model submissions open, follow the [Google Drive upload and sharing checklist](README.md#upload-and-share-on-google-drive). Upload the original `models.zip` to a registered team member's **My Drive**. The owner email must match the roster. Keep general access **Restricted** and share only the file with the organizer address shown on the dashboard. Give the organizer **Viewer** access with downloading and copying enabled. Leave the file unchanged and accessible until scoring finishes.
+2. In [your dashboard](https://l2s-workshop.github.io/cvpr2027/team-registration.html?mode=login), paste the Drive file link or file ID and the 64-character SHA-256 printed by the packer. Follow the [field guide](README.md#submit-on-the-team-dashboard) and copy the four values from your packaged `metadata.json` exactly. Keep contact details, credentials and internal paths out of these descriptions.
+3. Select **Submit model bundle**. Use **Refresh entries** to check the status. The primary contact receives an email when scoring finishes. Wait until the current entry is scored or rejected before submitting another entry or freezing your final choice.
 
 **Each team gets five submissions in any rolling 30 days.** A distinct receipt counts immediately, including a file later rejected. Drafts and duplicate attempts with the same ZIP digest do not consume additional slots. Each slot reopens exactly 30 days after its receipt. The dashboard shows remaining slots and the next release time.
 
@@ -95,7 +78,7 @@ Retain the following for **each submission** and provide it privately to the org
 - Exact inference code, including preprocessing and postprocessing, configurations and model checkpoints for each depth.
 - Training code, logs, settings, dataset versions and pretrained weight versions.
 - Software environment and dependency versions, random seeds and commands to reproduce training and run each depth independently.
-- The submitted `predictions.zip` and its SHA-256 checksum.
+- The submitted `models.zip` and its SHA-256 checksum.
 
 Keep the code, configurations, checkpoints and training records outside the ZIP.
 

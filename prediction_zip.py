@@ -1,4 +1,4 @@
-"""Pack predictions for a single RAWDet-7 entry. Standard library only.
+"""Pack local predictions for analysis. Official entries use models.zip.
 
 Run: python prediction_zip.py --predictions DIR --out predictions.zip
 DIR contains 4.jsonl, 6.jsonl and 8.jsonl. Each file has 7,313 JSON objects,

@@ -11,6 +11,7 @@ import torch
 from torch import nn
 from torch.nn import functional as F
 
+from . import codec
 from .data import SENSORS, files
 
 
@@ -63,17 +64,47 @@ def floor_ste(x):
 
 class Quantizer(nn.Module):
     """Inputs in native sensor units. Output normalized to [0,1] in RGB order."""
-    def __init__(self, mode, bits, gamma=None):
+    def __init__(self, mode, bits, gamma=None, *, first_code=None):
         super().__init__()
         self.mode, self.bits = mode, bits
+        self.first_code = first_code
+        if first_code is not None and (gamma is not None or mode != "challenge"):
+            raise ValueError("Custom bins require challenge mode without a gamma override")
         if mode == "challenge":
-            if bits not in (4, 6, 8) or gamma is None or not math.isfinite(gamma) or gamma <= 0:
-                raise ValueError("Challenge mode requires 4, 6 or 8 bits and a positive frozen gamma")
-            self.register_buffer("exponent", torch.tensor(float(gamma), dtype=torch.float32))
+            if bits not in codec.DEPTHS:
+                raise ValueError("Challenge mode requires 4, 6 or 8 bits")
+            if first_code is not None:
+                codec.validate(first_code)
+            elif gamma is None:
+                self.first_code = codec.load_quantizer()
+            else:
+                exponent = torch.tensor(float(gamma), dtype=torch.float32)
+                if not math.isfinite(exponent.item()) or exponent.item() <= 0:
+                    raise ValueError("Expected a finite positive gamma")
+                self.register_buffer("exponent", exponent)
             self.tables = {}
         elif "gamma" in mode or mode == "rggb":
             keys = {"gamma2": ("day", "night"), "gamma5": tuple(SENSORS)}.get(mode, ("global",))
             self.gammas = nn.ParameterDict({k: nn.Parameter(torch.tensor(1.0)) for k in keys})
+
+    @classmethod
+    def from_config(cls, cfg):
+        # New challenge checkpoints store the exact integer mapping in the config.
+        # Older ones store a scalar exponent in the module state.
+        if cfg.get("first_code") is not None:
+            return cls(cfg["mode"], cfg["bits"], first_code=cfg["first_code"])
+        return cls(cfg["mode"], cfg["bits"], cfg["gamma"])
+
+    def boundaries(self):
+        """Recover the bin boundaries used at this depth, including legacy exponents."""
+        if self.first_code is not None:
+            return self.first_code
+        tables = codec.load_quantizer()
+        for n in codec.NATIVE_BITS:
+            values = self.table(n).numpy()
+            starts = np.searchsorted(values, np.arange(1 << self.bits, dtype=np.uint8))
+            tables[f"{n}-{self.bits}"] = starts.tolist()
+        return tables
 
     def formula(self, nbits):
         values = torch.arange(2 ** nbits, dtype=torch.float32)
@@ -85,6 +116,8 @@ class Quantizer(nn.Module):
         return q.to(torch.uint8)
 
     def table(self, nbits):
+        if self.first_code is not None:
+            return torch.from_numpy(codec.lookup(self.first_code, nbits, self.bits))
         # Reconstruct the organizer's lossless bin boundaries, including exact
         # values on floating-point thresholds. Custom exponents use the formula.
         path = Path(__file__).with_name("lut.json")
@@ -132,6 +165,22 @@ class Quantizer(nn.Module):
             return q / levels
         green = floor_ste((q[1] + q[2]) / 2)
         return torch.stack((q[0], green, q[3])) / levels
+
+
+def challenge_config(args):
+    """Freeze the complete mapping so resume and inference need no external file."""
+    if args.bits not in codec.DEPTHS:
+        raise ValueError("Challenge mode requires 4, 6 or 8 bits")
+    if args.quantizer is not None:
+        return dict(gamma=None, first_code=codec.load_quantizer(args.quantizer))
+    gamma = args.gamma
+    if args.gamma_file is not None:
+        gamma = float(json.loads(args.gamma_file.read_text())[str(args.bits)])
+    baseline = json.loads(Path(__file__).with_name("lut.json").read_text())["gamma"][str(args.bits)]
+    if gamma is None or gamma == baseline:
+        return dict(gamma=baseline, first_code=codec.load_quantizer())
+    quantizer = Quantizer("challenge", args.bits, gamma)
+    return dict(gamma=quantizer.exponent.item(), first_code=quantizer.boundaries())
 
 
 def read_srgb(path, edge=800, *, gdino=False):
@@ -188,4 +237,4 @@ def verify_lut(gamma_file):
             differences = int((table != quantizer.formula(n)).sum())
             key = f"{n}-{q}"
             print(f"{key}  {spec['sha256'][key]}  local formula differences {differences}")
-    print("All 12 official tables reconstructed. Challenge mode always uses the supplied bin boundaries.")
+    print("All 12 baseline tables reconstructed.")

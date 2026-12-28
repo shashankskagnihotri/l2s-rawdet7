@@ -13,6 +13,7 @@ def main():
     compare = subs.add_parser("compare")
     compare.add_argument("--reference", type=Path, required=True)
     compare.add_argument("--runs", nargs=3, type=Path, required=True, metavar=("VAL4", "VAL6", "VAL8"))
+    compare.add_argument("--quantizer", type=Path, help="Require these exact bins (default: log + gamma)")
     for name in ("audit", "train", "validate", "zero-shot", "reference", "export", "package", "validate-onnx", "lut"):
         p = subs.add_parser(name)
         if name in ("audit", "train", "validate", "zero-shot", "export", "validate-onnx"):
@@ -27,10 +28,14 @@ def main():
             p.add_argument("--checkpoint", type=Path, required=True)
         if name in ("train", "zero-shot"):
             p.add_argument("--bits", type=int, choices=[4, 6, 8, 12], required=True)
+        if name in ("train", "validate-onnx"):
+            g = p.add_mutually_exclusive_group()
+            g.add_argument("--quantizer", type=Path, help="Custom bin boundaries (default: log + gamma)")
+            g.add_argument("--gamma-file", type=Path)
+            g.add_argument("--gamma", type=float)
         if name == "validate-onnx":
             p.add_argument("--onnx", type=Path, required=True)
             p.add_argument("--bits", type=int, choices=[4, 6, 8], required=True)
-            p.add_argument("--gamma-file", type=Path, required=True)
         elif name == "lut":
             p.add_argument("--gamma-file", type=Path, required=True)
         elif name == "train":
@@ -38,9 +43,6 @@ def main():
                 "challenge", "linear", "log", "gamma1", "gamma2", "gamma5", "loggamma",
                 "rggb", "srgb", "srgb-gamma", "srgb-loggamma"])
             p.add_argument("--model", default="starter", choices=["starter", "frcnn", "paa", "retina", "gdino"])
-            g = p.add_mutually_exclusive_group()
-            g.add_argument("--gamma", type=float)
-            g.add_argument("--gamma-file", type=Path)
             p.add_argument("--batch", type=int, default=16)
             p.add_argument("--epochs", type=int)
             p.add_argument("--workers", type=int, default=4)
@@ -57,6 +59,7 @@ def main():
         elif name == "package":
             p.add_argument("--models", type=Path, required=True)
             p.add_argument("--metadata", type=Path, required=True)
+            p.add_argument("--quantizer", type=Path, help="Custom bin boundaries (default: log + gamma)")
     args = parser.parse_args()
     if args.cmd == "results":
         return args.run(args)

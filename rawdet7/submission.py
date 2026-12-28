@@ -1,4 +1,5 @@
-"""Export an RGB detector and assemble the three challenge models."""
+"""Export an RGB detector and assemble three models with their integer quantizer."""
+import hashlib
 import json
 import os
 import zipfile
@@ -9,8 +10,9 @@ from onnx import external_data_helper
 import torch
 from torch.nn import functional as F
 
+from . import codec
 from .data import PublicSplit, files
-from .imaging import Quantizer, decode, planes
+from .imaging import Quantizer, challenge_config, decode, planes
 from .models import build, sha256
 
 
@@ -32,7 +34,14 @@ class ExportAdapter(torch.nn.Module):
         return torch.cat((boxes, pred["scores"][:, None], pred["labels"][:, None].float()), dim=1)
 
 
-def check_model(path):
+def encoding_id(tables, bits):
+    # Bind local starter exports to their own depth. Teams can combine depths
+    # trained separately as long as their active boundaries match the bundle.
+    active = {k: v for k, v in tables.items() if k.endswith(f"-{bits}")}
+    return hashlib.sha256(json.dumps(active, sort_keys=True).encode()).hexdigest()
+
+
+def check_model(path, expected_encoding=None):
     model = onnx.load(path, load_external_data=False)
     if any(external_data_helper.uses_external_data(t) for t in external_data_helper._get_all_tensors(model)):
         raise ValueError(f"{path}: external data is forbidden")
@@ -52,6 +61,11 @@ def check_model(path):
     cols = output.type.tensor_type.shape.dim[1]
     if cols.HasField("dim_value") and cols.dim_value != 6:
         raise ValueError(f"{path}: expected Nx6 output")
+    for prop in model.metadata_props:
+        if (prop.key == "l2s.encoding" and expected_encoding is not None
+                and prop.value != expected_encoding):
+            raise ValueError(f"{path}: exported for a different bit depth or quantizer")
+    return model
 
 
 def export(args):
@@ -62,7 +76,7 @@ def export(args):
         raise ValueError("This adapter expects a challenge-mode starter checkpoint")
     detector = build("starter", "challenge", initialize=False)
     detector.load_state_dict(state["model"], strict=True)
-    quantizer = Quantizer("challenge", cfg["bits"], cfg["gamma"])
+    quantizer = Quantizer.from_config(cfg)
     quantizer.load_state_dict(state["quantizer"], strict=True)
     # An actual public image provides the trace input, without any ground truth or identifier.
     data = PublicSplit(args.data, "val")
@@ -77,45 +91,54 @@ def export(args):
     torch.onnx.export(wrapper, image, str(temp), input_names=["image"], output_names=["detections"],
                       dynamic_axes={"image": {2: "height", 3: "width"}, "detections": {0: "count"}},
                       opset_version=17)
-    check_model(temp)
+    graph = check_model(temp)
+    encoding = encoding_id(quantizer.boundaries(), cfg["bits"])
+    graph.metadata_props.add(key="l2s.encoding", value=encoding)
+    onnx.save_model(graph, temp)
     os.replace(temp, args.out)
-    print(f"{cfg['bits']}-bit model, gamma={cfg['gamma']}, sha256={sha256(args.out)}")
+    print(f"{cfg['bits']}-bit model, encoding={encoding}, sha256={sha256(args.out)}")
 
 
 def package(args):
-    md = json.loads(args.metadata.read_text(encoding="utf-8"))
+    tables = codec.load_quantizer(args.quantizer)
+    payload = codec.dumps_quantizer(tables)
+    md = json.loads(args.metadata.read_text(encoding="utf-8"), object_pairs_hook=codec._unique)
     fields = {"method", "training_data", "pretrained", "compute"}
     if not isinstance(md, dict) or set(md) != fields or not all(
-            isinstance(v, str) and v.isprintable() and v.strip() for v in md.values()):
+            isinstance(v, str) and v.isprintable() and v == v.strip() and
+            0 < len(v) <= (160 if k == "method" else 400) for k, v in md.items()):
         raise ValueError(f"Expected nonempty printable text fields {sorted(fields)}")
     meta = json.dumps(md).encode()
-    models = [Path(args.models, f"{b}.onnx") for b in (4, 6, 8)]
-    if len(meta) > 16384 or sum(p.stat().st_size for p in models) + len(meta) > 3 * 1024**3:
+    models = [Path(args.models, f"{b}.onnx") for b in codec.DEPTHS]
+    if any(p.stat().st_size >= 2**31 for p in models):
+        raise ValueError("Each ONNX model must be smaller than 2 GiB")
+    if len(meta) > 16384 or sum(p.stat().st_size for p in models) + len(meta) + len(payload) > 3 * 1024**3:
         raise ValueError("Package exceeds metadata (16 KiB) or model bundle (3 GiB) limit")
     for path in models:
-        check_model(path)
+        check_model(path, encoding_id(tables, int(path.stem)))
     if args.out.exists():
         raise FileExistsError(args.out)
     args.out.parent.mkdir(exist_ok=True, parents=True)
     tmp = args.out.with_suffix(".tmp.zip")
     with zipfile.ZipFile(tmp, "w", compression=zipfile.ZIP_DEFLATED) as z:
         z.writestr("metadata.json", meta)
+        z.writestr("quantizer.json", payload)
         for path in models:
             z.write(path, path.name)
     if tmp.stat().st_size > 3 * 1024**3:
         raise ValueError("ZIP exceeds 3 GiB")
     os.replace(tmp, args.out)
-    print(f"{args.out}: sha256={sha256(args.out)}")
+    print(f"SHA-256 {sha256(args.out)} {args.out}")
 
 
 class ONNXDetector(torch.nn.Module):
     """Run a local export using the server tensor contract and CPU provider."""
-    def __init__(self, path):
+    def __init__(self, path, expected_encoding=None):
         super().__init__()
         import onnxruntime as rt
-        check_model(path)
+        check_model(path, expected_encoding)
         opts = rt.SessionOptions()
-        opts.intra_op_num_threads = 4
+        opts.intra_op_num_threads = 1
         opts.inter_op_num_threads = 1
         opts.enable_cpu_mem_arena = False
         self.session = rt.InferenceSession(str(path), sess_options=opts, providers=["CPUExecutionProvider"])
@@ -133,14 +156,14 @@ class ONNXDetector(torch.nn.Module):
 def validate_onnx(args):
     from importlib.metadata import version
     from .run import predict, provenance, run_dir
-    gamma = json.loads(args.gamma_file.read_text())[str(args.bits)]
-    quantizer = Quantizer("challenge", args.bits, gamma)
+    encoding = challenge_config(args)
+    quantizer = Quantizer("challenge", args.bits, first_code=encoding["first_code"])
     data = PublicSplit(args.data, "val")
     cfg = dict(**provenance("onnx", "cpu"), onnx_sha256=sha256(args.onnx),
-               runtime=version("onnxruntime"), bits=args.bits, gamma=gamma, mode="challenge", source="combined",
+               runtime=version("onnxruntime"), bits=args.bits, **encoding, mode="challenge", source="combined",
                data=str(args.data.resolve()), val_sha256=data.sha256)
     with run_dir(args.out, cfg):
-        model = ONNXDetector(args.onnx)
+        model = ONNXDetector(args.onnx, encoding_id(quantizer.first_code, args.bits))
 
         def frame(i, im):
             raw = decode(files(data.root, data.split, im)[0], im)
