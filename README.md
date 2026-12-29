@@ -1,6 +1,6 @@
 # RAWDet-7 · Learning to Sense 2.0
 
-Train and validate on public RAW mosaics. For the **4-, 6- and 8-bit** challenge, choose a pointwise RAW quantizer and train a detector for each depth. Log + gamma is the default. Run each detector on its own quantized inputs. The leaderboard automatically scores your predictions against private labels. Organizers may rerun any submitted version using its code and weights.
+Train and validate on public RAW mosaics. For the **4-, 6- and 8-bit** challenge, choose a pointwise RAW quantizer. Log + gamma is the default. Run test inference independently at each depth. The leaderboard automatically scores your predictions against private labels. Organizers may rerun any submitted version using its code and weights.
 
 - [Dataset](https://huggingface.co/datasets/shashankskagnihotri/RawDet-7) · [Paper](https://openreview.net/pdf?id=UHTJrsYieo) · [Authors' code](https://github.com/Mishalfatima/RawDet-7/tree/1e025fdfcb4e8d537ea64abdf91a3dcd652c5e8d)
 - [Benchmark notes](BENCHMARKS.md) · [Submission guide](SUBMISSION.md)
@@ -50,7 +50,7 @@ The audit checks annotation identities, categories, confidence, geometry, split 
 
 1. The primary contact [creates a team account](https://l2s-workshop.github.io/cvpr2027/team-registration.html) with an email and password, lists all members, accepts the [rules](https://l2s-workshop.github.io/cvpr2027/#rules) and verifies the email. Confirm the roster and select **Register team**. Save the permanent team ID for all three bit depths.
 2. The primary contact [requests the unlabeled challenge images](https://huggingface.co/datasets/shashankskagnihotri/l2s-private-test-images) with that ID and the same verified email. Organizers review each request. Keep the images within your registered team.
-3. [Read the native RAW inputs](SUBMISSION.md#3-local-inference) for local inference only. The optional baseline PNGs already include log + gamma and quantization. Use separate runs at each depth. Never transfer test information across depths.
+3. [Download and verify the native RAW inputs](SUBMISSION.md#2-request-the-unlabeled-images) for local inference only. The optional baseline PNGs already include log + gamma and quantization. Use separate runs at each depth. Never transfer test information across depths.
 
 The public training loader uses sensor specifications in [data.py](rawdet7/data.py). The test reader returns the native depth with each anonymized mosaic. Always use that value. A storage dtype or observed image maximum cannot determine a sensor's full range.
 
@@ -143,8 +143,9 @@ Return to **Submit predictions and code** on the [dashboard](https://l2s-worksho
 | Training data | List datasets, versions and splits, including external or synthetic data. |
 | Pretrained weights | Give the checkpoint source, version and pretraining dataset. Enter `None` if you trained from scratch. |
 | Computing resources | Give hardware type, count and approximate training and inference times. Specify per-depth or total time. |
+| Private comment for organizers (optional) | Leave blank or give up to 1,000 characters of context for this entry. |
 
-The last three fields allow 400 characters each. **Public** leaderboard entries include team ID, team name, scores, method, training data and pretrained weights. Omit personal details, credentials and internal paths. Drive links, checksums, computing resources, roster and contact details stay off the public leaderboard.
+Training data, pretrained weights and computing resources allow 400 characters each. **Public** leaderboard entries include team ID, team name, scores, method, training data and pretrained weights. Omit personal details, credentials and internal paths. Drive links, checksums, computing resources, private comments, roster and contact details stay off the public leaderboard.
 
 **Check both links, both hashes and both sets of permissions before selecting Submit entry.** Each team has five submissions in any rolling 30 days. A receipt uses one slot immediately, even if the file is later rejected. Drafts and repeat attempts with the same prediction checksum use no additional slot. A different reproduction ZIP alone cannot create a new entry.
 
@@ -162,7 +163,7 @@ source .venv/bin/activate
 python -m pip install -r requirements.txt
 ```
 
-Use the default mapping below or add `--quantizer PATH` to the training command. The starter saves the integer bin boundaries with the model. `--gamma` and `--gamma-file` remain available for local scalar experiments. For a submission with a custom mapping, export the matching thresholds and use the same JSON throughout.
+The starter saves the integer bin boundaries with the model. Use the default mapping below or add `--quantizer PATH` to the training command. `--gamma` and `--gamma-file` remain available for local scalar experiments. For a submission with a custom mapping, export the matching thresholds and use the same JSON throughout.
 
 ```bash
 set -e
@@ -195,7 +196,7 @@ With trained checkpoints for all three depths and approved access, [run local in
 
 ## Export and check ONNX models
 
-ONNX is optional. Export one detector per depth if you use ONNX. Compare ONNX Runtime and PyTorch metrics on the complete public validation split. Add `--quantizer PATH` to each `validate-onnx` command for custom mappings.
+ONNX is optional. The starter exporter writes one graph per depth with its quantizer settings. Compare ONNX Runtime and PyTorch metrics on the complete public validation split. Add `--quantizer PATH` to each `validate-onnx` command for custom mappings.
 
 ```bash
 set -e
@@ -207,7 +208,7 @@ for b in 4 6 8; do
 done
 ```
 
-For local ONNX archiving, `python -m rawdet7 package --models runs/models --metadata metadata.json --out local-onnx.zip` bundles the graphs with their quantizer and four text fields (`method`, `training_data`, `pretrained`, `compute`). Add `--quantizer PATH` for custom bins. For a dashboard entry, use [submit.py](#pack-your-submission) with the actual inference model files and source.
+For local ONNX archiving, `python -m rawdet7 package --models runs/models --metadata metadata.json --out local-onnx.zip` bundles the graphs with their quantizer and four text fields (`method`, `training_data`, `pretrained`, `compute`). Add `--quantizer PATH` for custom bins. Dashboard submissions need no `metadata.json`. Use [submit.py](#pack-your-submission) with the actual inference model files and source.
 
 With the [optional MMDetection dependencies](BENCHMARKS.md), compute the zero-shot sRGB reference and local L2S score. The comparison requires the same public validation IDs, annotation digest and quantizer settings across the three evaluations.
 

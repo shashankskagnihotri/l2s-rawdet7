@@ -14,16 +14,28 @@ Check the [team dashboard](https://l2s-workshop.github.io/cvpr2027/team-registra
 
 The **primary contact** should open the [L2S private test images](https://huggingface.co/datasets/shashankskagnihotri/l2s-private-test-images) using a Hugging Face account with the same verified email as the team registration. Enter the exact team ID and agree to keep the images within your registered team. Organizers manually review requests against completed registrations.
 
-After approval, use the [Hugging Face CLI](https://huggingface.co/docs/huggingface_hub/guides/cli) with the approved account. The lossless RAW data occupy about 114.24 GiB. The download filter skips the optional prequantized PNGs.
+After approval, sign in with the approved account using the [Hugging Face CLI](https://huggingface.co/docs/huggingface_hub/guides/cli). The command downloads **115 RAW archives (114.24 GiB)** and five small files. Use a separate `--include` for every pattern and filename. Bare filenames can cause the CLI to ignore the archive pattern.
 
 ```bash
 hf auth login
 hf download shashankskagnihotri/l2s-private-test-images \
   --repo-type dataset --local-dir l2s-inputs \
-  --include 'raw/*' raw_index.json raw.sha256 read_raw.py
+  --include 'raw/*' --include raw_index.json --include raw.sha256 \
+  --include read_raw.py --include codec.py --include lut.json
 ```
 
-Keep these images within your registered team. Train and tune only on development data. Never match test scenes to other releases, search for annotations, encode test answers in your model or calibrate on the test set. **Cross-depth information transfer results in disqualification.**
+If you previously got only the index, checksums and reader, rerun the corrected command in the same directory. You can keep the files you already downloaded. Look for `l2s-inputs/raw/part-0000.tar` through `part-0114.tar`. The reader streams the mosaics directly from these archives. No extraction is needed.
+
+Verify the full download from the parent directory.
+
+```bash
+python -m pip install numpy zstandard==0.25.0
+python -B l2s-inputs/read_raw.py l2s-inputs
+```
+
+The last line should read `Verified 7313 RAW mosaics in 115 archives.`
+
+Keep these images within your registered team. Train and tune only on development data. Never match test scenes to other releases, search for annotations, encode test answers in your model or calibrate on the test set. **Sharing test information between depths results in disqualification.**
 
 ## 3. Local inference
 
@@ -41,7 +53,7 @@ for b in 4 6 8; do
 done
 ```
 
-To use the precomputed log + gamma baseline instead, download `4bit/*`, `6bit/*`, `8bit/*`, `images.json`, `shards.sha256` and `read_images.py`. Omit `--raw-root` and set `PYTHONPATH="$PWD/l2s-inputs"`. Do not requantize these RGB PNGs. The baseline uses 8-bit containers holding integer values from 0 to 15, 63 or 255.
+To use the optional precomputed log + gamma baseline instead, [download the 174 PNG archives and reader](https://huggingface.co/datasets/shashankskagnihotri/l2s-private-test-images#optional-baseline-images). Omit `--raw-root` and set `PYTHONPATH="$PWD/l2s-inputs"`. Do not requantize these RGB PNGs. The baseline uses 8-bit containers holding integer values from 0 to 15, 63 or 255.
 
 ### Your own detector
 
@@ -78,7 +90,7 @@ Use the custom option if you added modules outside the starter, need extra depen
 
 ### Custom snapshot
 
-Create a clean `snapshot/` directory containing only the five items below. Use actual files, with no symbolic links or nested ZIPs. Keep each detector's exact files under the matching depth.
+Create a clean `snapshot/` directory with the files below. Include all files each run requires under the appropriate depth. Use actual files, with no symbolic links or nested ZIPs.
 
 ```text
 snapshot/
@@ -109,7 +121,8 @@ python submit.py --predictions predictions --reproduction snapshot --out entries
 
 1. Follow the [Google Drive upload and sharing checklist](README.md#upload-and-share-on-google-drive). Upload `predictions.zip` and `reproduction.zip` to a registered team member's **My Drive**. Keep both files **Restricted**. Share each file privately with the organizer email shown on the dashboard as a **Viewer** with downloading and copying enabled. Leave both files unchanged and accessible through scoring and final reproducibility checks.
 2. Open **Submit predictions and code** on [your dashboard](https://l2s-workshop.github.io/cvpr2027/team-registration.html?mode=login). Under each filename, paste its own Drive file link or file ID and the matching SHA-256. Describe your method, training data, pretrained weights and computing resources using the [field guide](README.md#submit-on-the-team-dashboard). Keep contact details, credentials and internal paths out of the descriptions.
-3. Select **Submit entry** once for the pair. Use **Refresh entries** to confirm the receipt and follow the automatic scoring process. The primary contact receives an email when scoring finishes. Wait for scoring or rejection before submitting another entry or freezing your final choice.
+3. If there is anything you want the organizers to know about this entry, add a **Private comment for organizers** (optional, up to 1,000 characters). It stays off the leaderboard and does not change scoring or review.
+4. Select **Submit entry** once for the pair. Use **Refresh entries** to confirm the receipt and follow the automatic scoring process. The primary contact receives an email when scoring finishes. Wait for scoring or rejection before submitting another entry or freezing your final choice.
 
 **Each team gets five submissions in any rolling 30 days.** A distinct receipt counts immediately, including a file later rejected. Drafts and duplicate attempts with the same prediction checksum do not consume additional slots. Each slot reopens exactly 30 days after its receipt. The dashboard shows remaining slots and the next release time.
 
