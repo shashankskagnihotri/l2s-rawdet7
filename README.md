@@ -131,7 +131,7 @@ python submit.py --predictions predictions --reproduction snapshot --out entries
 | `reproduction.zip` | Replay of this exact entry. Includes source, checkpoints, settings, dependencies, commands and the associated prediction checksum. ONNX is optional. |
 | `SHA256SUMS` | Local record of the two SHA-256 checksums. Upload only the two ZIPs. |
 
-`submit.py` prints both checksums and saves them in `entries/v1/SHA256SUMS`. For each dashboard field, copy the 64 characters before the matching filename in that file. Keep all three files together. To verify both ZIPs on Linux, run the following from the repository root and check that both filenames report `OK`.
+`submit.py` prints both checksums and saves them in `entries/v1/SHA256SUMS`. Keep all three files together. To verify both ZIPs on Linux, run the following from the repository root and check that both filenames report `OK`.
 
 ```bash
 (cd entries/v1 && sha256sum -c SHA256SUMS)
@@ -169,7 +169,7 @@ Return to **Submit predictions and code** on the [dashboard](https://l2s-worksho
 | Field | What to enter |
 |---|---|
 | Google Drive file link or ID | Enter each link under its matching filename. The ID between `/d/` and `/view` in `https://drive.google.com/file/d/FILE_ID/view` also works. |
-| SHA-256 checksum | Enter the matching 64 characters for each ZIP. Omit the label and filename. |
+| SHA-256 checksum | Paste both lines of `SHA256SUMS` into either checksum field to fill both by filename. Clear both fields before switching to a different pair. For one ZIP, enter its 64-character hash or paste the full matching checksum line printed by `submit.py`. |
 | Method | Name the detector and your main change in up to 160 characters. |
 | Training data | List datasets, versions and splits, including external or synthetic data. |
 | Pretrained weights | Give the checkpoint source, version and pretraining dataset. Enter `None` if you trained from scratch. |
