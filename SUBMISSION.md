@@ -26,7 +26,7 @@ hf download shashankskagnihotri/l2s-private-test-images \
 
 If you previously got only the index, checksums and reader, rerun the corrected command in the same directory. You can keep the files you already downloaded. Look for `l2s-inputs/raw/part-0000.tar` through `part-0114.tar`. The reader streams the mosaics directly from these archives. No extraction is needed.
 
-Verify the full download from the parent directory.
+Verify the full download from the parent directory. Skip the first line if you already installed the [starter environment](README.md#set-up-python-311).
 
 ```bash
 python -m pip install numpy zstandard==0.25.0
@@ -74,7 +74,7 @@ Write three UTF-8 files named `4.jsonl`, `6.jsonl` and `8.jsonl` in a `predictio
 
 ## 4. Package the exact run
 
-Use Python 3.11 or later. Pick one of the following options and choose a new output directory for each submission. Both commands validate all 21,939 rows and print one 64-character SHA-256 per archive. They do not upload files.
+Use Python 3.11 or later. Pick one of the following options and choose a new output directory for each submission. Both commands validate all 21,939 rows, print the two SHA-256 checksums and save them in `SHA256SUMS` beside the ZIPs. They do not upload files.
 
 ### Starter runs
 
@@ -112,6 +112,8 @@ python submit.py --predictions predictions --reproduction snapshot --out entries
 
 ### Check the pair
 
+On Linux, run `(cd entries/v1 && sha256sum -c SHA256SUMS)` from the repository root. Both ZIPs should report `OK`. Keep `SHA256SUMS` locally and upload only the ZIPs.
+
 - `entries/v1/predictions.zip` contains exactly three JSONL files at the root and must fit in 3 GiB. You can also run `python prediction_zip.py --predictions predictions --out predictions.zip` to validate predictions alone.
 - `entries/v1/reproduction.zip` begins with the uncompressed `predictions.sha256` for the matching prediction archive. Its `manifest.json` identifies that same checksum, the files for each detector and the byte count and SHA-256 of each payload file. **Use `submit.py` even for custom methods.** Repacking either ZIP can invalidate this pairing.
 - Inspect the files before sharing. Leave out images, annotations, credentials, personal information, caches and unrelated data. Check model metadata as well as text files. Automatic filename checks cannot detect every secret.
@@ -120,11 +122,13 @@ python submit.py --predictions predictions --reproduction snapshot --out entries
 ## 5. Submit through your team dashboard
 
 1. Follow the [Google Drive upload and sharing checklist](README.md#upload-and-share-on-google-drive). Upload `predictions.zip` and `reproduction.zip` to a registered team member's **My Drive**. Keep both files **Restricted**. Share each file privately with the organizer email shown on the dashboard as a **Viewer** with downloading and copying enabled. Leave both files unchanged and accessible through scoring and final reproducibility checks.
-2. Open **Submit predictions and code** on [your dashboard](https://l2s-workshop.github.io/cvpr2027/team-registration.html?mode=login). Under each filename, paste its own Drive file link or file ID and the matching SHA-256. Describe your method, training data, pretrained weights and computing resources using the [field guide](README.md#submit-on-the-team-dashboard). Keep contact details, credentials and internal paths out of the descriptions.
+2. Open **Submit predictions and code** on [your dashboard](https://l2s-workshop.github.io/cvpr2027/team-registration.html?mode=login). Under each filename, paste its own Drive file link or file ID. Open `entries/v1/SHA256SUMS` and copy just the 64-character checksum from the line for that ZIP. Describe your method, training data, pretrained weights and computing resources using the [field guide](README.md#submit-on-the-team-dashboard). Keep contact details, credentials and internal paths out of the descriptions.
 3. If there is anything you want the organizers to know about this entry, add a **Private comment for organizers** (optional, up to 1,000 characters). It stays off the leaderboard and does not change scoring or review.
 4. Select **Submit entry** once for the pair. Use **Refresh entries** to confirm the receipt and follow the automatic scoring process. The primary contact receives an email when scoring finishes. Wait for scoring or rejection before submitting another entry or freezing your final choice.
 
 **Each team gets five submissions in any rolling 30 days.** A distinct receipt counts immediately, including a file later rejected. Drafts and duplicate attempts with the same prediction checksum do not consume additional slots. Each slot reopens exactly 30 days after its receipt. The dashboard shows remaining slots and the next release time.
+
+**If submission is interrupted**, wait for the dashboard to check for a receipt. It can retry once. Select **Refresh entries** and compare the two checksums in your history with `SHA256SUMS`. If both match, your entry was received. If only the predictions checksum matches, contact the organizers before taking further action. If access still fails, save your draft before signing out, sign back in and check your history before trying again.
 
 If Drive access fails after a receipt, fix the permissions and [contact the organizers](mailto:shashank.agnihotri@uni-mannheim.de) with your team ID, receipt time and both checksums. Uploading the same predictions to a new link or changing only the reproduction file cannot trigger another evaluation.
 

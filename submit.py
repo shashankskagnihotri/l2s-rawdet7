@@ -2,7 +2,8 @@
 
 Starter: python submit.py --runs runs --out entries/v1
 Custom:  python submit.py --predictions predictions --reproduction snapshot --out entries/v1
-See SUBMISSION.md for the layout. No file is uploaded.
+SHA256SUMS lists the SHA-256 digest of each ZIP. See SUBMISSION.md for the layout.
+No file is uploaded.
 """
 import argparse
 import hashlib
@@ -146,7 +147,7 @@ def main():
     group.add_argument("--runs", type=Path, help="Starter train-{4,6,8} and predict-{4,6,8} parent")
     group.add_argument("--predictions", type=Path, help="Custom 4.jsonl, 6.jsonl and 8.jsonl parent")
     parser.add_argument("--reproduction", type=Path, help="Custom snapshot directory, with --predictions")
-    parser.add_argument("--out", type=Path, required=True, help="New directory for both ZIPs")
+    parser.add_argument("--out", type=Path, required=True, help="New directory for both ZIPs and SHA256SUMS")
     args = parser.parse_args()
     if bool(args.predictions) != bool(args.reproduction):
         parser.error("--predictions and --reproduction must be used together")
@@ -158,9 +159,13 @@ def main():
         folder = Path(tmp)
         predictions = pack(inputs, folder / "predictions.zip")
         replay = reproduction(folder / "reproduction.zip", predictions, files, expected)
+        # Relative names keep the checksum file usable if the entry directory moves.
+        with (folder / "SHA256SUMS").open("x", encoding="ascii", newline="\n") as sums:
+            sums.write(f"{predictions}  predictions.zip\n{replay}  reproduction.zip\n")
         folder.rename(args.out)
     print("SHA-256", predictions, "predictions.zip")
     print("SHA-256", replay, "reproduction.zip")
+    print(f"Checksums saved to {args.out / 'SHA256SUMS'}. Keep this file locally.")
     print(f"Review both ZIPs in {args.out} before sharing. Nothing has been uploaded.")
     print("Share both privately with the organizer. Submit both links and checksums in one entry.")
     print("https://l2s-workshop.github.io/cvpr2027/team-registration.html?mode=login")

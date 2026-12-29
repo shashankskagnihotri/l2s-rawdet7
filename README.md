@@ -9,7 +9,31 @@ Train and validate on public RAW mosaics. For the **4-, 6- and 8-bit** challenge
 
 **One entry has two files.** Submit `predictions.zip` for scoring and `reproduction.zip` for later checks. The [team dashboard](https://l2s-workshop.github.io/cvpr2027/team-registration.html?mode=login) shows current availability.
 
-[Download public data](#get-the-public-data) · [Choose a quantizer](#choose-a-quantizer) · [Train and validate](#train-and-validate) · [Pack your submission](#pack-your-submission) · [Upload both ZIPs](#upload-and-share-on-google-drive)
+[Set up Python](#set-up-python-311) · [Download public data](#get-the-public-data) · [Choose a quantizer](#choose-a-quantizer) · [Train and validate](#train-and-validate) · [Pack your submission](#pack-your-submission) · [Upload both ZIPs](#upload-and-share-on-google-drive)
+
+## Set up Python 3.11
+
+Run the commands from the repository root on Linux. Choose **one** option. The starter uses Python 3.11 and the public data extractor needs at least 3.11.4.
+
+**Conda** installs Python in a new environment, even if your system has a different Python version.
+
+```bash
+conda create -n l2s python=3.11 pip -y &&
+conda activate l2s &&
+python -m pip install -r requirements.txt
+```
+
+If Bash asks you to initialize Conda, run `source "$(conda info --base)/etc/profile.d/conda.sh"` in that shell, then retry from `conda activate l2s`.
+
+**venv** uses an existing Python 3.11 installation. If `python3.11 --version` fails, use the Conda option above.
+
+```bash
+python3.11 -m venv .venv &&
+source .venv/bin/activate &&
+python -m pip install -r requirements.txt
+```
+
+Check the installation with `python --version` and `python -m pip check`. In a new shell, reactivate your environment with `conda activate l2s` or `source .venv/bin/activate`.
 
 ## Look up previous results
 
@@ -105,8 +129,15 @@ python submit.py --predictions predictions --reproduction snapshot --out entries
 |---|---|
 | `predictions.zip` | Automated scoring of all 21,939 records. Only `4.jsonl`, `6.jsonl` and `8.jsonl` belong here. Maximum 3 GiB. |
 | `reproduction.zip` | Replay of this exact entry. Includes source, checkpoints, settings, dependencies, commands and the associated prediction checksum. ONNX is optional. |
+| `SHA256SUMS` | Local record of the two SHA-256 checksums. Upload only the two ZIPs. |
 
-The command prints two SHA-256 checksums. Copy the 64 characters between `SHA-256` and each filename. Keep the two original files together. Repacking or substituting a file can break the match. To recover the hashes without changing the files, run `sha256sum entries/v1/*.zip`.
+`submit.py` prints both checksums and saves them in `entries/v1/SHA256SUMS`. For each dashboard field, copy the 64 characters before the matching filename in that file. Keep all three files together. To verify both ZIPs on Linux, run the following from the repository root and check that both filenames report `OK`.
+
+```bash
+(cd entries/v1 && sha256sum -c SHA256SUMS)
+```
+
+For an older entry without `SHA256SUMS`, run `sha256sum entries/v1/*.zip` to recover its hashes without repacking.
 
 Inspect both archives before sharing. Checkpoints may contain local paths or other metadata. Never include credentials, participant contact details, dataset images, annotations or private download links. See [the full packaging guide](SUBMISSION.md#4-package-the-exact-run).
 
@@ -155,13 +186,7 @@ Training data, pretrained weights and computing resources allow 400 characters e
 
 ## Train and validate
 
-The exportable starter is Torchvision Faster R-CNN with a ResNet-50 FPN and ImageNet-1K V1 backbone. Install in a new Linux environment. An NVIDIA GPU with a CUDA 12.1 compatible driver is recommended for training.
-
-```bash
-python3.11 -m venv .venv
-source .venv/bin/activate
-python -m pip install -r requirements.txt
-```
+The exportable starter is Torchvision Faster R-CNN with a ResNet-50 FPN and ImageNet-1K V1 backbone. [Set up Python 3.11 with Conda or venv](#set-up-python-311), then [prepare the public data and set `DATA`](#get-the-public-data). An NVIDIA GPU with a CUDA 12.1 compatible driver is recommended for training.
 
 The starter saves the integer bin boundaries with the model. Use the default mapping below or add `--quantizer PATH` to the training command. `--gamma` and `--gamma-file` remain available for local scalar experiments. For a submission with a custom mapping, export the matching thresholds and use the same JSON throughout.
 
