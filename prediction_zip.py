@@ -1,4 +1,5 @@
-"""Pack local predictions for analysis. Official entries use models.zip.
+"""Pack the three official prediction files for automatic leaderboard scoring.
+For a complete entry including the reproduction ZIP, run python submit.py --help.
 
 Run: python prediction_zip.py --predictions DIR --out predictions.zip
 DIR contains 4.jsonl, 6.jsonl and 8.jsonl. Each file has 7,313 JSON objects,

@@ -9,3 +9,5 @@ data/
 .env
 l2s-inputs/
 predictions/
+entries/
+snapshot/

@@ -1,15 +1,15 @@
 # RAWDet-7 · Learning to Sense 2.0
 
-Train and validate on public RAW mosaics. For the **4-, 6- and 8-bit** challenge, choose a pointwise RAW quantizer and train a detector for each depth. Log + gamma is the default. The organizer applies the submitted quantizer to the original sensor samples and runs each ONNX detector in isolation on its assigned RGB codes.
+Train and validate on public RAW mosaics. For the **4-, 6- and 8-bit** challenge, choose a pointwise RAW quantizer and train a detector for each depth. Log + gamma is the default. Run each detector on its own quantized inputs. The leaderboard automatically scores your predictions against private labels. Organizers may rerun any submitted version using its code and weights.
 
 - [Dataset](https://huggingface.co/datasets/shashankskagnihotri/RawDet-7) · [Paper](https://openreview.net/pdf?id=UHTJrsYieo) · [Authors' code](https://github.com/Mishalfatima/RawDet-7/tree/1e025fdfcb4e8d537ea64abdf91a3dcd652c5e8d)
 - [Benchmark notes](BENCHMARKS.md) · [Submission guide](SUBMISSION.md)
 
 [Register a team](https://l2s-workshop.github.io/cvpr2027/team-registration.html) · [Team dashboard](https://l2s-workshop.github.io/cvpr2027/team-registration.html?mode=login) · [Rules](https://l2s-workshop.github.io/cvpr2027/#rules) · [Deadlines](https://l2s-workshop.github.io/cvpr2027/#dates) · [Leaderboard](https://l2s-workshop.github.io/cvpr2027/#leaderboard)
 
-**Registration is open. Model submissions are paused.** Prepare one `models.zip` using the [submission guide](SUBMISSION.md). Prediction archives are no longer accepted.
+**One entry has two files.** Submit `predictions.zip` for scoring and `reproduction.zip` for later checks. The [team dashboard](https://l2s-workshop.github.io/cvpr2027/team-registration.html?mode=login) shows current availability.
 
-[Download public data](#get-the-public-data) · [Choose a quantizer](#choose-a-quantizer) · [Train and validate](#train-and-validate) · [Export detectors](#export-and-check-onnx-models) · [Pack models](#pack-your-models)
+[Download public data](#get-the-public-data) · [Choose a quantizer](#choose-a-quantizer) · [Train and validate](#train-and-validate) · [Pack your submission](#pack-your-submission) · [Upload both ZIPs](#upload-and-share-on-google-drive)
 
 ## Look up previous results
 
@@ -79,47 +79,53 @@ export_quantizer(truncate, "uniform.json")
 PYTHON
 ```
 
-Use the same file with `--quantizer uniform.json` on **train**, **validate-onnx**, **compare** and **package**. **validate**, **export** and **predict.py** use the checkpoint's saved mapping. Choose new output paths for each configuration. The user function runs locally when exporting. The organizer accepts only integer boundaries.
+Use the same file with `--quantizer uniform.json` on **train**, **validate-onnx**, **compare** and **package**. **validate**, **export** and **predict.py** use the checkpoint's saved mapping. Choose new output paths for each configuration. The user function runs locally when exporting. Include the exact mapping and all custom preprocessing in your reproduction materials.
 
 The [codec](rawdet7/codec.py) compiles all 12 combinations of native depth (10, 12, 14 or 24) and target depth (4, 6 or 8). The JSON has exactly one field, `first_code`, with keys such as `"12-4"`. Each array contains `2**b` nondecreasing integers, beginning at 0 and bounded by `2**n`. Entry k is the first native code mapped to level k or higher. Equal boundaries skip levels. The maximum JSON size is 64 KiB.
 
-One table applies to every pixel and color at the same n and b. No per-image parameters, spatial operations, auxiliary outputs or detector code run before quantization. The organizer quantizes each site of the aligned 2×2 Bayer cell and forms RGB as `(R, (G1 + G2) // 2, B)` in integer codes. The detector receives only that depth's RGB divided by 15, 63 or 255. Learned processing after this step belongs in the ONNX graph.
+One table applies to every pixel and color at the same n and b. No per-image parameters, spatial operations, auxiliary outputs or detector code run before quantization. The starter quantizes each site of the aligned 2×2 Bayer cell and forms RGB as `(R, (G1 + G2) // 2, B)` in integer codes. The detector receives only that depth's RGB divided by 15, 63 or 255. Learned processing after this step can be part of the detector.
 
-### Pack your models
+## Pack your submission
 
-[Export your three detectors](#export-and-check-onnx-models) to `runs/models/`. Create `metadata.json` with exactly four text fields. Use your actual values and enter the same four strings on the dashboard.
+First [generate predictions](SUBMISSION.md#3-local-inference) for all 7,313 IDs at each depth. Choose one command below. Both use the Python standard library. Run from this repository's root and use a new output directory for each entry.
 
-```json
-{
-  "method": "Faster R-CNN, log + gamma, independent detectors",
-  "training_data": "RAWDet-7 train",
-  "pretrained": "ResNet-50 ImageNet-1K V1 backbone",
-  "compute": "Describe your devices and measured time for each depth"
-}
-```
+**Starter** with the training and inference folders shown in this guide
 
 ```bash
-python -m rawdet7 package --models runs/models --metadata metadata.json --out models.zip
+python submit.py --runs runs --out entries/v1
 ```
 
-For custom quantization add `--quantizer uniform.json` or the path to your own exported tables. The packer includes `4.onnx`, `6.onnx`, `8.onnx`, `metadata.json` and `quantizer.json` at the archive root. Each model must be smaller than 2 GiB. The ZIP and its unpacked contents must each fit in 3 GiB. Keep the printed SHA-256. To recover it without changing the ZIP, run `sha256sum models.zip`.
+**Custom method** with your three [prediction files](SUBMISSION.md#your-own-detector) and a [prepared snapshot](SUBMISSION.md#custom-snapshot)
+
+```bash
+python submit.py --predictions predictions --reproduction snapshot --out entries/v1
+```
+
+| File in `entries/v1/` | Purpose |
+|---|---|
+| `predictions.zip` | Automated scoring of all 21,939 records. Only `4.jsonl`, `6.jsonl` and `8.jsonl` belong here. Maximum 3 GiB. |
+| `reproduction.zip` | Replay of this exact entry. Includes source, checkpoints, settings, dependencies, commands and the associated prediction checksum. ONNX is optional. |
+
+The command prints two SHA-256 checksums. Copy the 64 characters between `SHA-256` and each filename. Keep the two original files together. Repacking or substituting a file can break the match. To recover the hashes without changing the files, run `sha256sum entries/v1/*.zip`.
+
+Inspect both archives before sharing. Checkpoints may contain local paths or other metadata. Never include credentials, participant contact details, dataset images, annotations or private download links. See [the full packaging guide](SUBMISSION.md#4-package-the-exact-run).
 
 ### Upload and share on Google Drive
 
-Once model submissions open, the dashboard will show the organizer email. Open the [team dashboard](https://l2s-workshop.github.io/cvpr2027/team-registration.html?mode=login) and [Google Drive](https://drive.google.com/drive/my-drive) in separate tabs. Use a desktop browser. You do not need a Google API key or any extra software.
+Open the [team dashboard](https://l2s-workshop.github.io/cvpr2027/team-registration.html?mode=login) and [Google Drive](https://drive.google.com/drive/my-drive) in separate tabs. Use a desktop browser. You do not need a Google API key or any extra software.
 
-1. **Copy the organizer email** shown under **RAWDet-7 entries → Submit model bundle** on the dashboard. Use that exact address for Drive access. The workshop contact address is for questions.
+1. **Copy the organizer email** shown under **RAWDet-7 entries → Submit predictions and code** on the dashboard. Use that exact address for Drive access. The workshop contact address is for questions.
 2. **Check the Drive account.** Click your Google profile picture. The email must match the primary contact or another member on your registered roster. Use that account's **My Drive**. Files in a shared drive lack the individual owner the evaluator checks.
-3. **Upload the ZIP.** In a private, unshared folder in My Drive, select **New → File upload** and choose `models.zip`. Wait for the upload to finish. Use a separate private folder for each attempt so a new upload cannot replace an earlier entry.
-4. **Share only the ZIP.** Right-click the uploaded file and select **Share**. Set **General access** to **Restricted**. Add the organizer email from step 1 and select **Viewer**. Clear **Notify people** to skip the extra email, then click **Share** or **Send**.
+3. **Upload both ZIPs.** In a private, unshared folder in My Drive, select **New → File upload** and choose `predictions.zip` and `reproduction.zip`. Wait for both uploads to finish. Use a separate private folder for each attempt so a new upload cannot replace an earlier entry.
+4. **Share each ZIP separately.** For each uploaded file, right-click and select **Share**. Set **General access** to **Restricted**. Add the organizer email from step 1 and select **Viewer**. Clear **Notify people** to skip the extra email, then click **Share** or **Send**.
 5. **Allow copying.** Reopen **Share** and click **Settings** (the gear). Under the download, copy and print permissions, keep the option for viewers and commenters checked. This lets the evaluator save a private copy without Editor access.
-6. **Verify access.** Return to **Share** and compare the settings with the table below. Click **Copy link** on the ZIP itself. Leave the file unchanged and accessible until scoring finishes.
+6. **Verify access.** Return to **Share** and compare the settings with the table below. Click **Copy link** on each ZIP itself. Leave both files unchanged and accessible through scoring and final reproducibility checks.
 
 | Check in Drive | Correct setting |
 |---|---|
-| File | The original `models.zip` file, never a folder or shortcut |
+| File | One direct file link per ZIP, never a folder or shortcut |
 | Owner | One registered team member whose Drive email matches the roster |
-| Organizer email from the dashboard | **Viewer** on the ZIP only |
+| Organizer email from the dashboard | **Viewer** on each ZIP only |
 | General access | **Restricted**. Do not select **Anyone with the link** |
 | Viewer permissions | Downloading and copying allowed |
 
@@ -127,24 +133,24 @@ If a work or school account blocks external sharing or copying, use another regi
 
 ### Submit on the team dashboard
 
-Return to **Submit model bundle** on the [dashboard](https://l2s-workshop.github.io/cvpr2027/team-registration.html?mode=login). The **?** beside each field opens an example. Use the details of your own run.
+Return to **Submit predictions and code** on the [dashboard](https://l2s-workshop.github.io/cvpr2027/team-registration.html?mode=login). The **?** beside each field opens an example. Use the details of your own run.
 
 | Field | What to enter |
 |---|---|
-| Google Drive file link or ID | Paste the copied file link, or just the ID between `/d/` and `/view` in `https://drive.google.com/file/d/FILE_ID/view`. |
-| SHA-256 checksum | Paste all 64 characters from the packer for this exact ZIP. Omit the label and filename. |
+| Google Drive file link or ID | Enter each link under its matching filename. The ID between `/d/` and `/view` in `https://drive.google.com/file/d/FILE_ID/view` also works. |
+| SHA-256 checksum | Enter the matching 64 characters for each ZIP. Omit the label and filename. |
 | Method | Name the detector and your main change in up to 160 characters. |
 | Training data | List datasets, versions and splits, including external or synthetic data. |
 | Pretrained weights | Give the checkpoint source, version and pretraining dataset. Enter `None` if you trained from scratch. |
 | Computing resources | Give hardware type, count and approximate training and inference times. Specify per-depth or total time. |
 
-The last three fields allow 400 characters each. **Public** leaderboard entries include team ID, team name, scores, method, training data and pretrained weights. Omit personal details, credentials and internal paths. Only organizers see your computing resources, roster and contact details.
+The last three fields allow 400 characters each. **Public** leaderboard entries include team ID, team name, scores, method, training data and pretrained weights. Omit personal details, credentials and internal paths. Drive links, checksums, computing resources, roster and contact details stay off the public leaderboard.
 
-**Check the link and permissions before selecting Submit model bundle.** Each team has five submissions in any rolling 30 days. A receipt uses one slot immediately, even if the file is later rejected. Drafts and duplicate attempts with the same checksum use no additional slot.
+**Check both links, both hashes and both sets of permissions before selecting Submit entry.** Each team has five submissions in any rolling 30 days. A receipt uses one slot immediately, even if the file is later rejected. Drafts and repeat attempts with the same prediction checksum use no additional slot. A different reproduction ZIP alone cannot create a new entry.
 
-- Select **Submit model bundle**, then **Refresh entries** to confirm the receipt. The organizers run inference and verify each entry before releasing scores. The primary contact receives the results by email. Wait for scoring or rejection before submitting again.
-- **If sharing fails**, correct the file permissions. If a receipt already exists, [contact the challenge organizers](mailto:shashank.agnihotri@uni-mannheim.de) with your team ID, receipt time and SHA-256. Moving the same ZIP to another link cannot start a second evaluation. Keep model links out of public issues.
-- **Before the [deadline](https://l2s-workshop.github.io/cvpr2027/#dates)**, choose one scored entry and select **Freeze this entry**. This permanently ends submissions. [Submit a four-page Challenge Extended Abstract](https://l2s-workshop.github.io/cvpr2027/#abstracts) in the [CVPR 2027 paper format](https://cvpr.thecvf.com/Conferences/2027/AuthorGuidelines) with the team ID and registered team name in the abstract. Keep the ZIP, checksum, code, configurations, checkpoints and [reproduction records](SUBMISSION.md#what-to-keep-for-reproducibility-checks) for each entry.
+- Select **Submit entry**, then **Refresh entries** to confirm the receipt. The automatic scorer evaluates the predictions against private labels. Entries flagged for review can take longer. The primary contact receives the results by email. Wait for scoring or rejection before submitting again.
+- **If sharing fails**, correct the file permissions. If a receipt already exists, [contact the challenge organizers](mailto:shashank.agnihotri@uni-mannheim.de) with your team ID, receipt time and both checksums. Moving the same predictions to another link cannot start a second evaluation. Keep both links out of public issues.
+- **Before the [deadline](https://l2s-workshop.github.io/cvpr2027/#dates)**, choose one scored entry and select **Freeze this entry**. This permanently ends submissions. [Submit a four-page Challenge Extended Abstract](https://l2s-workshop.github.io/cvpr2027/#abstracts) in the [CVPR 2027 paper format](https://cvpr.thecvf.com/Conferences/2027/AuthorGuidelines) with the team ID and registered team name in the abstract. Keep both ZIPs, both checksums, code, configurations, checkpoints and [reproduction records](SUBMISSION.md#what-to-keep-for-reproducibility-checks) for each entry.
 
 ## Train and validate
 
@@ -189,7 +195,7 @@ With trained checkpoints for all three depths and approved access, [run local in
 
 ## Export and check ONNX models
 
-Export one detector per depth. Compare ONNX Runtime and PyTorch metrics on the complete public validation split. Add `--quantizer PATH` to each `validate-onnx` command for custom mappings.
+ONNX is optional. Export one detector per depth if you use ONNX. Compare ONNX Runtime and PyTorch metrics on the complete public validation split. Add `--quantizer PATH` to each `validate-onnx` command for custom mappings.
 
 ```bash
 set -e
@@ -200,6 +206,8 @@ for b in 4 6 8; do
     --onnx "runs/models/$b.onnx" --out "runs/onnx-$b"
 done
 ```
+
+For local ONNX archiving, `python -m rawdet7 package --models runs/models --metadata metadata.json --out local-onnx.zip` bundles the graphs with their quantizer and four text fields (`method`, `training_data`, `pretrained`, `compute`). Add `--quantizer PATH` for custom bins. For a dashboard entry, use [submit.py](#pack-your-submission) with the actual inference model files and source.
 
 With the [optional MMDetection dependencies](BENCHMARKS.md), compute the zero-shot sRGB reference and local L2S score. The comparison requires the same public validation IDs, annotation digest and quantizer settings across the three evaluations.
 
